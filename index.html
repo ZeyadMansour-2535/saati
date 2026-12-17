@@ -341,6 +341,13 @@
   </div>
 
   <div class="body">
+    <div class="plan">
+      <div class="eyebrow"><span class="dot"></span>خطة الشهر</div>
+      <div class="head" id="planHead">—</div>
+      <div class="big" id="pLine">—</div>
+      <div class="note" id="pSub">—</div>
+    </div>
+
     <div>
       <div class="eyebrow" style="color:var(--ink3); font-size:12px; letter-spacing:.8px; margin-bottom:8px">الساعات</div>
       <div class="plan" style="padding:0 16px">
@@ -393,13 +400,6 @@
           <span style="font-size:19px; font-weight:700; color:var(--a1)" id="dPay208">—</span>
         </div>
       </div>
-    </div>
-
-    <div class="plan">
-      <div class="eyebrow"><span class="dot"></span>خطة الشهر</div>
-      <div class="head" id="planHead">—</div>
-      <div class="big" id="pLine">—</div>
-      <div class="note" id="pSub">—</div>
     </div>
 
     <div class="actions">
@@ -1596,6 +1596,10 @@ function saveApiUrl(){
       return;
     }
     setApiUrl(v);
+    if (apiUrl() !== v){
+      showSetupErr('المتصفح مش بيسمح بتخزين الرابط على الجهاز ده. جرّب من غير وضع التصفح المتخفي.');
+      return;
+    }
     var clr = $('apiClear');
     if (clr) clr.style.display = 'block';
     toast('اتحفظ ✓');
@@ -1663,8 +1667,9 @@ function boot(force){
     if (ok && p && p.ok !== false){ cacheSave(p); paint(p, false); return; }
     var last = cacheLoad();
     if (last){ paint(last, true); return; }
-    if (!p) p = { ok: false, error: 'مش قادر أوصل للبيانات. اتأكد إن النت شغال وإن رابط الـ Web app مظبوط.' };
-    paint(p, false);
+    /* مفيش بيانات ومفيش نسخة محفوظة على الجهاز: نرجّعه لشاشة الرابط بدل شاشة فاضية */
+    openSetup();
+    showSetupErr((p && p.error) ? p.error : 'مش قادر أوصل للبيانات. اتأكد إن النت شغال وإن الرابط صح.');
   }
 
   if (window.fetch){
