@@ -189,6 +189,43 @@
     transition:opacity .25s ease, transform .25s cubic-bezier(.22,1,.36,1); z-index:60; pointer-events:none;
     box-shadow:0 12px 30px rgba(0,0,0,.5)}
   .toast.show{opacity:1; transform:none}
+
+  /* ================= الشيفت ================= */
+  .shiftgrid{display:flex; gap:12px; margin:2px 0 14px}
+  .shiftgrid .slot{flex:1; background:rgba(255,255,255,.02); border:1px solid var(--hair);
+    border-radius:16px; padding:10px 14px}
+  .shiftgrid .slot .k{color:var(--ink3); font-size:12px; letter-spacing:.5px; margin-bottom:2px}
+  .shiftgrid .slot .v{font-size:22px; font-weight:800; letter-spacing:-.4px}
+  .ghost.wide{width:100%; flex:none}
+  .plan.shift.alert{border-color:rgba(52,211,153,.45); box-shadow:0 0 0 1px rgba(52,211,153,.16), 0 10px 30px rgba(52,211,153,.07)}
+  .note.nudge{color:var(--a1); font-weight:600; margin-top:10px}
+  .plan.shift.alert .note.nudge{display:block !important}
+  .sheet .pair2{display:flex; gap:10px}
+  .sheet .pair2 .field{flex:1}
+  .sheet .hint2{color:var(--ink3); font-size:12px; margin-top:-4px; margin-bottom:10px}
+  .warnline{color:#FBBF24; font-size:12px; margin-top:2px; margin-bottom:8px}
+
+  /* ================= عجلة الوقت ================= */
+  .fhead{display:flex; align-items:center; justify-content:space-between; margin:6px 0 4px}
+  .fhead .fl{font-size:13px; font-weight:700; color:var(--ink2)}
+  .sw{border:1px solid var(--hair); background:transparent; color:var(--ink3); border-radius:999px;
+    padding:4px 12px; font-size:12px; font-family:inherit; font-weight:700;
+    transition:color .18s ease, border-color .18s ease, background-color .18s ease, transform .18s cubic-bezier(.22,1,.36,1)}
+  .sw.on{color:var(--btnInk); background:linear-gradient(90deg,var(--a1),var(--a2)); border-color:transparent}
+  .sw:active{transform:scale(.94)}
+  .wheelwrap{position:relative; height:154px; margin:0 0 6px; display:flex; justify-content:center; gap:6px;
+    transition:opacity .22s ease}
+  .wheelwrap.off{opacity:.38}
+  .wheelband{position:absolute; left:12%; right:12%; top:55px; height:44px; pointer-events:none;
+    border-top:1px solid var(--hair); border-bottom:1px solid var(--hair);
+    background:rgba(52,211,153,.07); border-radius:12px}
+  .wheelcol{height:100%; overflow-y:scroll; scroll-snap-type:y mandatory; scrollbar-width:none;
+    width:72px; text-align:center; padding:55px 0; -webkit-overflow-scrolling:touch}
+  .wheelcol::-webkit-scrollbar{display:none}
+  .wheelitem{height:44px; line-height:44px; scroll-snap-align:center; font-size:23px; font-weight:700;
+    color:var(--ink3); transition:color .18s ease, transform .18s ease}
+  .wheelitem.on{color:var(--ink)}
+  .wsep{width:12px; display:flex; align-items:center; justify-content:center; color:var(--ink3); font-size:22px; font-weight:800}
 </style>
 </head>
 <body>
@@ -235,6 +272,16 @@
     <div class="stat slim hidden" id="offCard">
       <div class="k">أيام عدت من غير شغل</div>
       <div class="v"><span id="offDays">—</span><small>يوم</small></div>
+    </div>
+
+    <div class="plan shift" id="shiftCard">
+      <div class="eyebrow"><span class="dot"></span>شيفت النهارده</div>
+      <div class="shiftgrid">
+        <div class="slot"><div class="k">حضور</div><div class="v" id="sIn">—</div></div>
+        <div class="slot"><div class="k">انصراف</div><div class="v" id="sOut">—</div></div>
+      </div>
+      <button class="ghost wide" id="shiftBtn" onclick="openShiftSheet()">تسجيل الحضور والانصراف</button>
+      <div class="note nudge" id="sNudge" style="display:none"></div>
     </div>
 
     <div class="plan">
@@ -393,6 +440,40 @@
     <div class="note" id="tNote" style="display:none; color:#F87171; margin-top:4px"></div>
   </div>
 </div>
+<!-- ================= الحضور والانصراف ================= -->
+<div class="sheetwrap hidden" id="shiftSheet">
+  <div class="backdrop" onclick="closeShiftSheet()"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="الحضور والانصراف">
+    <div class="grab"></div>
+    <h3>الحضور والانصراف</h3>
+    <div class="hint">سيب الخانة فاضية لو مش عايز تغيرها.</div>
+    <div class="hint2" id="shiftDateLabel">—</div>
+
+    <div class="fhead"><span class="fl">حضور</span><button class="sw" id="swIn" onclick="toggleShiftField('in')">مسجّل</button></div>
+    <div class="wheelwrap" id="wrapIn">
+      <div class="wheelband"></div>
+      <div class="wheelcol" id="wInH"></div>
+      <div class="wsep">:</div>
+      <div class="wheelcol" id="wInM"></div>
+    </div>
+    <div class="warnline" id="warnIn" style="display:none"></div>
+
+    <div class="fhead"><span class="fl">انصراف</span><button class="sw" id="swOut" onclick="toggleShiftField('out')">مسجّل</button></div>
+    <div class="wheelwrap" id="wrapOut">
+      <div class="wheelband"></div>
+      <div class="wheelcol" id="wOutH"></div>
+      <div class="wsep">:</div>
+      <div class="wheelcol" id="wOutM"></div>
+    </div>
+    <div class="warnline" id="warnOut" style="display:none"></div>
+    <div class="row2">
+      <button class="ghost" onclick="closeShiftSheet()">إلغاء</button>
+      <button class="primary" onclick="saveShift()">حفظ</button>
+    </div>
+    <div class="note" id="shiftNote" style="display:none; color:#F87171; margin-top:4px"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
@@ -510,6 +591,20 @@ function renderDash(p){
     } else {
       offRow.classList.add('hidden');
     }
+  }
+
+  /* الشيفت */
+  var sf = d.shift || {};
+  if ($('sIn')) $('sIn').textContent = sf['in'] || '—';
+  if ($('sOut')) $('sOut').textContent = sf.out || '—';
+  var sCard = $('shiftCard'), sNd = $('sNudge');
+  if (sCard && sNd){
+    var msg = '';
+    if (sf.nudgeIn) msg = 'لسه مسجلتش حضور النهارده';
+    else if (sf.nudgeOut) msg = 'لسه مسجلتش انصراف شيفت ' + (sf.yesterday || 'امبارح');
+    sCard.classList.toggle('alert', !!msg);
+    if (msg){ sNd.style.display = 'block'; sNd.textContent = msg; }
+    else { sNd.style.display = 'none'; }
   }
   $('planHead').textContent = 'الوصول لـ' + val(pl.target);
   $('pLine').innerHTML = String(val(pl.line)).split('|')
@@ -708,6 +803,198 @@ function addTask(){
   setTimeout(flushQueue, 150);
 }
 
+/* ================= الحضور والانصراف ================= */
+var WITEM = 44;
+var shiftTarget = { date: '', inOn: false, outOn: false, origIn: '', origOut: '' };
+
+function hhmm(d){ return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function t12(v){
+  var m = String(v || '').match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return '';
+  var h = Number(m[1]);
+  return (((h + 11) % 12) + 1) + ':' + m[2];
+}
+
+function buildWheelCol(col, min, max, pad){
+  if (!col) return;
+  var html = '';
+  for (var v = min; v <= max; v++){
+    html += '<div class="wheelitem" data-v="' + v + '">' + (pad ? ('0' + v).slice(-2) : String(v)) + '</div>';
+  }
+  col.innerHTML = html;
+  col.addEventListener('scroll', function(){
+    clearTimeout(col._t);
+    col._t = setTimeout(function(){ wheelMark(col); refreshWarns(); }, 70);
+  }, { passive: true });
+}
+function wheelMark(col){
+  var i = Math.round(col.scrollTop / WITEM);
+  for (var k = 0; k < col.children.length; k++) col.children[k].classList.toggle('on', k === i);
+}
+function wheelSet(col, v){
+  if (!col) return;
+  var i = Math.max(0, Math.min(col.children.length - 1, Number(v) || 0));
+  col.scrollTop = i * WITEM;
+  wheelMark(col);
+}
+function wheelVal(col){ return Math.round(col.scrollTop / WITEM); }
+function wheelTime(hc, mc){ return pad2(wheelVal(hc)) + ':' + pad2(wheelVal(mc)); }
+
+function setShiftField(kind, timeStr, on){
+  var h = $(kind === 'in' ? 'wInH' : 'wOutH');
+  var m = $(kind === 'in' ? 'wInM' : 'wOutM');
+  var parts = String(timeStr || '').split(':');
+  wheelSet(h, Number(parts[0] || 0));
+  wheelSet(m, Number(parts[1] || 0));
+  if (kind === 'in') shiftTarget.inOn = !!on; else shiftTarget.outOn = !!on;
+  applyShiftToggle(kind);
+}
+
+function applyShiftToggle(kind){
+  var on = kind === 'in' ? shiftTarget.inOn : shiftTarget.outOn;
+  var sw = $(kind === 'in' ? 'swIn' : 'swOut');
+  if (sw){
+    sw.classList.toggle('on', on);
+    sw.textContent = on ? 'مفعّل' : 'متوقف';
+  }
+  var w = $(kind === 'in' ? 'wrapIn' : 'wrapOut');
+  if (w) w.classList.toggle('off', !on);
+  refreshWarns();
+}
+
+function toggleShiftField(kind){
+  if (kind === 'in') shiftTarget.inOn = !shiftTarget.inOn;
+  else shiftTarget.outOn = !shiftTarget.outOn;
+  applyShiftToggle(kind);
+  haptic(8);
+}
+
+function refreshWarns(){
+  [['in', 'warnIn'], ['out', 'warnOut']].forEach(function(p){
+    var kind = p[0], el = $(p[1]);
+    if (!el) return;
+    var on = kind === 'in' ? shiftTarget.inOn : shiftTarget.outOn;
+    var orig = kind === 'in' ? shiftTarget.origIn : shiftTarget.origOut;
+    var cur = wheelTime($(kind === 'in' ? 'wInH' : 'wOutH'), $(kind === 'in' ? 'wInM' : 'wOutM'));
+    if (on && orig && t12(cur) !== t12(orig)){
+      el.style.display = 'block';
+      el.textContent = 'هيتبدّل من ' + orig + ' لـ ' + cur;
+    } else {
+      el.style.display = 'none';
+    }
+  });
+}
+
+function openShiftSheet(){
+  var s = ((lastPayload && lastPayload.data && lastPayload.data.shift) || {});
+  var now = new Date();
+  var useY = !!s.openYesterday;
+  var date = useY ? (s.yesterday || s.today) : (s.today || todayISO());
+  var inVal = useY ? (s.yIn || '') : (s.in || '');
+  var outVal = useY ? (s.yOut || '') : (s.out || '');
+  var nowT = hhmm(now);
+
+  shiftTarget.date = date;
+  shiftTarget.origIn = inVal;
+  shiftTarget.origOut = outVal;
+  $('shiftDateLabel').textContent = 'شيفت ' + date + (useY ? ' · امبارح' : ' · النهارده');
+
+  var inOn, outOn;
+  if (!inVal && !outVal){ inOn = true; outOn = false; }
+  else if (inVal && !outVal){ inOn = false; outOn = true; }
+  else { inOn = false; outOn = false; }
+
+  setShiftField('in', inVal || nowT, inOn);
+  setShiftField('out', outVal || nowT, outOn);
+
+  var w = $('shiftSheet');
+  w.classList.remove('hidden');
+  void w.offsetWidth;
+  w.classList.add('open');
+  haptic(8);
+}
+
+function closeShiftSheet(){
+  var w = $('shiftSheet');
+  if (!w || w.classList.contains('hidden')) return;
+  w.classList.remove('open');
+  setTimeout(function(){ w.classList.add('hidden'); }, 330);
+}
+
+function shiftCurrent(kind){
+  var s = ((lastPayload && lastPayload.data && lastPayload.data.shift) || {});
+  var isY = shiftTarget.date && s.today && shiftTarget.date !== s.today;
+  if (kind === 'in') return isY ? (s.yIn || '') : (s.in || '');
+  return isY ? (s.yOut || '') : (s.out || '');
+}
+
+function saveShift(){
+  var body = { action: 'saveShift', date: shiftTarget.date, force: true };
+  var want = {};
+
+  if (shiftTarget.inOn){
+    var iv = wheelTime($('wInH'), $('wInM'));
+    if (t12(iv) !== t12(shiftTarget.origIn)) { body['in'] = iv; want.in = t12(iv); }
+  }
+  if (shiftTarget.outOn){
+    var ov = wheelTime($('wOutH'), $('wOutM'));
+    if (t12(ov) !== t12(shiftTarget.origOut)) { body.out = ov; want.out = t12(ov); }
+  }
+
+  if (!want.in && !want.out){
+    toast('مفيش تغيير');
+    haptic(18);
+    return;
+  }
+
+  closeShiftSheet();
+  toast('بيسجل...');
+  haptic(10);
+
+  var btn = $('shiftBtn');
+  if (btn) btn.textContent = 'بيسجل...';
+
+  postAction(body, function(sent){
+    if (!sent){
+      if (btn) btn.textContent = 'تسجيل الحضور والانصراف';
+      toast('محتاج نت عشان يتسجل الوقت');
+      return;
+    }
+    var tries = 0;
+    (function check(){
+      tries++;
+      boot(false);
+      setTimeout(function(){
+        var okIn = !want.in || t12(shiftCurrent('in')) === want.in;
+        var okOut = !want.out || t12(shiftCurrent('out')) === want.out;
+        if (okIn && okOut){
+          if (btn) btn.textContent = 'تسجيل الحضور والانصراف';
+          haptic(12);
+          toast(want.in && want.out ? 'اتسجل الحضور والانصراف' : (want.in ? 'اتسجل الحضور ' + want.in : 'اتسجل الانصراف ' + want.out));
+        } else if (tries < 4){
+          check();
+        } else {
+          if (btn) btn.textContent = 'تسجيل الحضور والانصراف';
+          toast('مش قادر أتأكد إنه اتسجل — افتح الشيت وشوف');
+        }
+      }, 1100 * tries);
+    })();
+  });
+}
+
+function postAction(body, cb){
+  var url = String(typeof DATA_URL === 'undefined' ? '' : DATA_URL).trim();
+  if (!url || url.indexOf('http') !== 0){ cb(false); return; }
+  try {
+    fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(body)
+    }).then(function(){ cb(true); }).catch(function(){ cb(false); });
+  } catch (e) { cb(false); }
+}
+
 function cacheSave(p){
   try { localStorage.setItem(STORE, JSON.stringify({ at: Date.now(), payload: p })); } catch (e) {}
 }
@@ -795,6 +1082,11 @@ function boot(force){
   }
   jsonp(url, function(ok, p){ after(ok, p); });
 }
+
+buildWheelCol($('wInH'), 0, 23, false);
+buildWheelCol($('wInM'), 0, 59, true);
+buildWheelCol($('wOutH'), 0, 23, false);
+buildWheelCol($('wOutM'), 0, 59, true);
 
 if (location.hash === '#tasks') setTimeout(function(){ show('s-tasks'); }, 0);
 else if (location.hash === '#details') setTimeout(function(){ show('s-details'); }, 0);

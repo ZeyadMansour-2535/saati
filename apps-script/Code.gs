@@ -113,6 +113,7 @@ function doPost(e) {
     }
     var action = String(body.action || (e && e.parameter ? e.parameter.action : '') || '');
     if (action === 'addTask') out = addTask_(body);
+    else if (action === 'saveShift') out = saveShift_(body);
     else out = { ok: false, error: 'طلب مش معروف' };
   } catch (err) {
     out = { ok: false, error: 'حصلت مشكلة في السيرفر: ' + (err && err.message ? err.message : String(err)) };
@@ -178,6 +179,231 @@ function normalizeTime_(v) {
   var h = Number(m[1]);
   if (h < 0 || h > 23) return '';
   return pad2_(h) + ':' + m[2];
+}
+
+/* ============================ الشهر الحالي ============================ */
+
+/** الشهر اللي التطبيق شغال عليه: الشهر الحالي بتوقيت القاهرة */
+function activeMonth_() {
+  return Utilities.formatDate(new Date(), TZ, 'M/yyyy');
+}
+
+function monthInfo_(m) {
+  var p = String(m || '').match(/^(\d{1,2})\/(\d{4})$/);
+  if (!p) return null;
+  var mm = Number(p[1]), yy = Number(p[2]);
+  if (mm < 1 || mm > 12) return null;
+  return { m: mm, y: yy, days: new Date(yy, mm, 0).getDate() };
+}
+
+/** مكان الأرقام في الشهر: من الخريطة، أو محسوب لشهر لسه متعمل */
+function cellsForMonth_(m) {
+  var hit = MONTH_MAP[m];
+  if (hit) return hit;
+  var info = monthInfo_(m);
+  if (!info) return {};
+  var t = info.days + 2;
+  return { total: 'D' + t, pay: 'D' + (t + 1), payNet: 'D' + (t + 2) };
+}
+
+var AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+function arabicNum_(n) {
+  var s = String(n), out = '';
+  for (var i = 0; i < s.length; i++) out += AR_DIGITS[Number(s.charAt(i))] || s.charAt(i);
+  return out;
+}
+
+/** معادلة الساعات من الشهر اللي قبله، وبنغيّر رقم الصف بس */
+function templateHoursFormula_(ss) {
+  var sheets = ss.getSheets();
+  var best = null, bestKey = -1;
+  for (var i = 0; i < sheets.length; i++) {
+    var info = monthInfo_(sheets[i].getName());
+    if (!info) continue;
+    var key = info.y * 100 + info.m;
+    if (key > bestKey) { bestKey = key; best = sheets[i]; }
+  }
+  if (!best) return '';
+  var f = '';
+  try { f = best.getRange('D2').getFormula(); } catch (e) { f = ''; }
+  return f || '';
+}
+
+function rowFormula_(f, r) {
+  return String(f).replace(/B2/g, 'B' + r).replace(/C2/g, 'C' + r);
+}
+
+/** بناء ورقة شهر جديد بنفس شكل شهوره بالظبط */
+function buildMonthTab_(sh, info, hoursFormula) {
+  var rows = info.days;
+  var totalRow = rows + 2;
+
+  sh.getRange('A1').setValue('شهر ' + arabicNum_(info.m));
+
+  var dates = [];
+  for (var d = 1; d <= rows; d++) dates.push([info.m + '/' + d]);
+  sh.getRange(2, 1, rows, 1).setNumberFormat('@').setValues(dates);
+
+  if (hoursFormula) {
+    var fs = [];
+    for (var r = 2; r <= rows + 1; r++) fs.push([rowFormula_(hoursFormula, r)]);
+    sh.getRange(2, 4, rows, 1).setFormulas(fs);
+  }
+
+  sh.getRange('D' + totalRow).setFormula('=SUM(D2:D' + (rows + 1) + ')');
+  sh.getRange('E' + totalRow).setValue('عدد الساعات --->');
+  sh.getRange('F' + totalRow).setFormula('=300-D' + totalRow);
+  sh.getRange('G' + totalRow).setValue('عدد الساعات المتبقيه --->');
+
+  sh.getRange('D' + (totalRow + 1)).setFormula('=((3200/26)/8)*D' + totalRow);
+  sh.getRange('E' + (totalRow + 1)).setValue('القبض ----->');
+
+  sh.getRange('D' + (totalRow + 2)).setFormula('=D' + (totalRow + 1) + '+35');
+  sh.getRange('E' + (totalRow + 2)).setValue('القبض + النت --->');
+
+  sh.setColumnWidth(1, 90);
+  sh.setColumnWidth(2, 90);
+  sh.setColumnWidth(3, 90);
+  sh.setColumnWidth(4, 90);
+  sh.setFrozenRows(1);
+}
+
+/** بيفتح ورقة الشهر لو مش موجودة. مايلمسش أي شهر قديم — بيقرا منه بس */
+function ensureMonthTab_(ss, m) {
+  var sh = ss.getSheetByName(m);
+  if (sh) return sh;
+  var info = monthInfo_(m);
+  if (!info) return null;
+  var hoursFormula = templateHoursFormula_(ss);
+  sh = ss.insertSheet(m);
+  buildMonthTab_(sh, info, hoursFormula);
+  return sh;
+}
+
+/* ============================ حضور وانصراف ============================ */
+
+/** الشيفت اللي بعد نص الليل بيتحسب لليوم اللي قبله لحد الساعة 6 الصبح */
+var NIGHT_CUTOFF = 6;
+
+/** 17:05 -> "5:05" و 00:30 -> "12:30" — نفس طريقة الشيت */
+function timeText_(d) {
+  var h = d.getHours(), m = d.getMinutes();
+  var h12 = ((h + 11) % 12) + 1;
+  return h12 + ':' + pad2_(m);
+}
+
+/** رقم الصف بتاع تاريخ معين في ورقة الشهر */
+function findDayRow_(sh, when) {
+  var key = Utilities.formatDate(when, TZ, 'M/d');
+  var vals;
+  try { vals = sh.getRange('A1:A40').getValues(); } catch (e) { return 0; }
+  for (var i = 0; i < vals.length; i++) {
+    var v = vals[i][0];
+    var s = (v instanceof Date) ? Utilities.formatDate(v, TZ, 'M/d') : String(v == null ? '' : v).trim();
+    if (s === key) return i + 1;
+  }
+  return 0;
+}
+
+function readCell_(sh, row, col) {
+  if (!row) return '';
+  var v = sh.getRange(row, col).getValue();
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'HH:mm');
+  return String(v == null ? '' : v).trim();
+}
+
+/**
+ * حفظ الحضور والانصراف من شيت واحد في التطبيق.
+ * body: { date:'yyyy-MM-dd', in:'HH:mm' أو '', out:'HH:mm' أو '', force:true }
+ * - التاريخ هو يوم الشيفت (التطبيق بيبعت تاريخ امبارح لو الشيفت بتاع امبارح).
+ * - بنكتب بس الحقول اللي جاية، ومش بنلمس الباقي.
+ * - لو الخلية فيها وقت بالفعل ومفيش force، بنرفض ونرجّع الوقت الموجود.
+ */
+function saveShift_(body) {
+  var b = body || {};
+  var dateStr = String(b.date || '').trim();
+  var inVal = String(b['in'] == null ? '' : b['in']).trim();
+  var outVal = String(b.out == null ? '' : b.out).trim();
+  var force = b.force === true;
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return { ok: false, error: 'تاريخ غلط' };
+  if (!inVal && !outVal) return { ok: false, error: 'مفيش وقت' };
+
+  var parts = dateStr.split('-');
+  var y = Number(parts[0]), mo = Number(parts[1]), dd = Number(parts[2]);
+  var target = new Date(y, mo - 1, dd, 12, 0, 0);
+
+  var ss = ss_();
+  var monthName = mo + '/' + y;
+  var sh = ensureMonthTab_(ss, monthName);
+  if (!sh) return { ok: false, error: 'مش قادر أفتح ورقة الشهر' };
+
+  var row = findDayRow_(sh, target);
+  if (!row) return { ok: false, error: 'مش لاقي صف اليوم في الشيت' };
+
+  var writes = [];
+  if (inVal) writes.push({ col: 2, field: 'in', raw: inVal });
+  if (outVal) writes.push({ col: 3, field: 'out', raw: outVal });
+
+  var replaced = {}, applied = {};
+
+  for (var i = 0; i < writes.length; i++) {
+    var w = writes[i];
+    var txt = time12_(w.raw);
+    if (!txt) return { ok: false, error: 'وقت غلط: ' + w.raw };
+    var cell = sh.getRange(row, w.col);
+    var existing = String(cell.getValue() == null ? '' : cell.getValue()).trim();
+    if (existing && !force) {
+      return { ok: false, conflict: true, field: w.field, current: existing, value: txt,
+               date: dateStr, message: 'في ' + (w.field === 'in' ? 'حضور' : 'انصراف') + ' مسجل بالفعل: ' + existing };
+    }
+    cell.setNumberFormat('@');
+    cell.setValue(txt);
+    if (existing) replaced[w.field] = existing;
+    applied[w.field] = txt;
+  }
+
+  return { ok: true, date: dateStr, applied: applied, replaced: replaced };
+}
+
+/** "17:05" أو "5:05" -> "5:05" بنفس طريقة الشيت */
+function time12_(v) {
+  var m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return '';
+  var h = Number(m[1]), mm = m[2];
+  if (h > 23) return '';
+  var h12 = ((h + 11) % 12) + 1;
+  return h12 + ':' + mm;
+}
+
+/** حالة الشيفت اللي التطبيق بيعرضها: النهارده + لو فيه شيفت امبارح مفتوح */
+function shiftInfo_(sh) {
+  var now = new Date();
+  var h = now.getHours();
+  var yesterday = new Date(now.getTime() - 24 * 3600 * 1000);
+
+  var todayRow = findDayRow_(sh, now);
+  var yRow = findDayRow_(sh, yesterday);
+
+  var todayIn = readCell_(sh, todayRow, 2);
+  var todayOut = readCell_(sh, todayRow, 3);
+  var yIn = readCell_(sh, yRow, 2);
+  var yOut = readCell_(sh, yRow, 3);
+
+  var openYesterday = (yIn !== '' && yOut === '');
+
+  return {
+    today: Utilities.formatDate(now, TZ, 'yyyy-MM-dd'),
+    yesterday: Utilities.formatDate(yesterday, TZ, 'yyyy-MM-dd'),
+    now: Utilities.formatDate(now, TZ, 'HH:mm'),
+    'in': todayIn,
+    out: todayOut,
+    yIn: yIn,
+    yOut: yOut,
+    openYesterday: openYesterday,
+    nudgeIn: todayIn === '' && h >= 16,
+    nudgeOut: openYesterday && h < NIGHT_CUTOFF
+  };
 }
 
 function ss_() {
@@ -256,12 +482,13 @@ function findInTab_(sh, want) {
 
 function getDashboard() {
   var ss = ss_();
-  var sh = ss.getSheetByName(MONTH);
+  var monthName = activeMonth_();            /* الشهر الحالي، بيتغيّر لوحده */
+  var sh = ensureMonthTab_(ss, monthName);   /* وبيتعمل لو لسه مفيش */
   if (!sh) {
-    return { ok: false, error: 'مفيش ورقة اسمها "' + MONTH + '" في الشيت.', data: {}, plan: {} };
+    return { ok: false, error: 'مفيش ورقة لشهر ' + monthName, data: {}, plan: {} };
   }
 
-  var m = MONTH_MAP[MONTH] || {};
+  var m = cellsForMonth_(monthName);
   var total = null, pay = null, payNet = null;
 
   try {
@@ -279,10 +506,10 @@ function getDashboard() {
     } else total = findInTab_(sh, 'total');
 
     if (m.pay) pay = num_(sh.getRange(m.pay).getValue());
-    else if (!MONTH_MAP[MONTH]) pay = findInTab_(sh, 'pay');
+    else pay = findInTab_(sh, 'pay');
 
     if (m.payNet) payNet = num_(sh.getRange(m.payNet).getValue());
-    else if (!MONTH_MAP[MONTH]) payNet = findInTab_(sh, 'payNet');
+    else payNet = findInTab_(sh, 'payNet');
   } catch (e) {
     return { ok: false, error: 'مش قادر أقرا من الورقة: ' + e.message, data: {}, plan: {} };
   }
@@ -298,7 +525,7 @@ function getDashboard() {
     ok: true,
     updated: Utilities.formatDate(new Date(), TZ, 'HH:mm'),
     data: {
-      month: MONTH,
+      month: monthName,
       hours: (total === null) ? '-' : total.toFixed(2),
       rate: rate.toFixed(4),
       pay: money_(pay),
@@ -310,9 +537,10 @@ function getDashboard() {
       pct: Math.round(pct),
       offDays: off ? off.days : null,
       offMarked: off ? off.marked : null,
-      offDates: off ? off.dates.join(',') : ''
+      offDates: off ? off.dates.join(',') : '',
+      shift: (function () { try { return shiftInfo_(sh); } catch (e) { return {}; } })()
     },
-    plan: buildPlan_(total, rate)
+    plan: buildPlan_(total, rate, monthName)
   };
 }
 
@@ -358,17 +586,17 @@ function dateKeyFromCell_(v) {
   var m = s.match(/^(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?$/);
   if (!m) return '';
   var mm = Number(m[1]), dd = Number(m[2]);
-  var yy = m[3] ? Number(m[3]) : Number(String(MONTH).split('/')[1] || 0);
+  var yy = m[3] ? Number(m[3]) : Number(String(activeMonth_()).split('/')[1] || 0);
   if (yy < 100) yy += 2000;
   if (!yy || mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
   return yy + '-' + pad2_(mm) + '-' + pad2_(dd);
 }
 
-function buildPlan_(total, rate) {
+function buildPlan_(total, rate, monthName) {
   var out = { target: whole_(TARGET), hoursLeft: '-', daysLeft: '-', line: '-', sub: '', mode: '' };
   if (total === null) return out;
 
-  var parts = String(MONTH).match(/^(\d{1,2})\s*\/\s*(\d{4})$/);
+  var parts = String(monthName || activeMonth_()).match(/^(\d{1,2})\s*\/\s*(\d{4})$/);
   var today = new Date();
   var daysLeft;
   if (parts) {
