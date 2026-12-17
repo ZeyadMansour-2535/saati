@@ -36,22 +36,24 @@
   :root{
     --bg:#0A0A0B; --card:#141416; --hair:rgba(255,255,255,.07);
     --ink:#FAFAFA; --ink2:#A1A1AA; --ink3:#71717A;
-    --a1:#34D399; --a2:#6EE7B7; --track:#1C1C1F; --btnInk:#052E1E;
+    --a1:#3B82F6; --a2:#60A5FA; --track:#1C1C1F; --btnInk:#FFFFFF;
     --soft:rgba(255,255,255,.02); --line2:#3F3F46; --ph:#52525B;
     --toast:#17171A; --toastSh:rgba(0,0,0,.5); --backdrop:rgba(0,0,0,.6);
     --grab:#2A2A2E; --sh1:#16161A; --sh2:#24242A;
     --bad:#F87171; --warn:#FBBF24;
-    --g1:#0E9F6E; --g2:#34D399; --g3:#6EE7B7; --glow:rgba(52,211,153,.28);
+    --g1:#2563EB; --g2:#3B82F6; --g3:#60A5FA; --glow:rgba(59,130,246,.28);
+    --aSoftBg:rgba(59,130,246,.12);
   }
   :root[data-theme="light"]{
     --bg:#F3F4F5; --card:#FFFFFF; --hair:rgba(9,9,11,.09);
     --ink:#0B0B0C; --ink2:#52525B; --ink3:#6B7280;
-    --a1:#059669; --a2:#34D399; --track:#E4E4E7; --btnInk:#04261A;
+    --a1:#1D4ED8; --a2:#3B82F6; --track:#E4E4E7; --btnInk:#FFFFFF;
     --soft:rgba(9,9,11,.035); --line2:#D4D4D8; --ph:#9CA3AF;
     --toast:#FFFFFF; --toastSh:rgba(9,9,11,.16); --backdrop:rgba(9,9,11,.35);
     --grab:#D4D4D8; --sh1:#E7E8EA; --sh2:#F5F6F7;
     --bad:#DC2626; --warn:#B45309;
-    --g1:#047857; --g2:#10B981; --g3:#34D399; --glow:rgba(5,150,105,.22);
+    --g1:#1D4ED8; --g2:#2563EB; --g3:#3B82F6; --glow:rgba(29,78,216,.22);
+    --aSoftBg:#DBEAFE;
   }
   #grad stop:nth-child(1){stop-color:var(--g1)}
   #grad stop:nth-child(2){stop-color:var(--g2)}
@@ -199,7 +201,7 @@
   .fab{position:absolute; inset-inline-start:20px; inset-inline-end:20px; bottom:calc(18px + env(safe-area-inset-bottom));
     height:52px; border:0; border-radius:20px; background:linear-gradient(90deg,var(--a1),var(--a2));
     color:var(--btnInk); font-size:16px; font-weight:800; font-family:inherit; display:flex; align-items:center;
-    justify-content:center; gap:8px; box-shadow:0 12px 30px rgba(52,211,153,.16);
+    justify-content:center; gap:8px; box-shadow:0 12px 30px rgba(59,130,246,.16);
     transition:transform .18s cubic-bezier(.22,1,.36,1), filter .18s ease}
   .fab:active{transform:scale(.972)}
   .fab svg{width:18px; height:18px; stroke:var(--btnInk); fill:none; stroke-width:2.6; stroke-linecap:round}
@@ -219,8 +221,8 @@
   .sheet .row2{gap:10px; margin-bottom:10px}
   .sheet .row2 .ghost,.sheet .row2 .primary{height:50px}
   .grab{width:38px; height:4px; border-radius:99px; background:var(--grab); margin:0 auto 14px}
-  .chip{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--a1);
-    border:1px solid rgba(52,211,153,.35); border-radius:999px; padding:2px 9px; margin-top:7px}
+  .chip{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--a1); background:var(--aSoftBg);
+    border:1px solid rgba(59,130,246,.35); border-radius:999px; padding:2px 9px; margin-top:7px}
   .chip.wait{color:var(--ink2); border-color:var(--hair)}
   .task.pending{opacity:.92; border-style:dashed}
   .toast{position:fixed; inset-inline:0; bottom:calc(88px + env(safe-area-inset-bottom)); margin:0 auto;
@@ -237,7 +239,7 @@
   .shiftgrid .slot .k{color:var(--ink3); font-size:12px; letter-spacing:.5px; margin-bottom:2px}
   .shiftgrid .slot .v{font-size:22px; font-weight:800; letter-spacing:-.4px}
   .ghost.wide{width:100%; flex:none}
-  .plan.shift.alert{border-color:rgba(52,211,153,.45); box-shadow:0 0 0 1px rgba(52,211,153,.16), 0 10px 30px rgba(52,211,153,.07)}
+  .plan.shift.alert{border-color:rgba(59,130,246,.45); box-shadow:0 0 0 1px rgba(59,130,246,.16), 0 10px 30px rgba(59,130,246,.07)}
   .note.nudge{color:var(--a1); font-weight:600; margin-top:10px}
   .plan.shift.alert .note.nudge{display:block !important}
   .sheet .pair2{display:flex; gap:10px}
@@ -258,7 +260,7 @@
   .wheelwrap.off{opacity:.38}
   .wheelband{position:absolute; left:10%; right:10%; top:77px; height:44px; pointer-events:none;
     border-top:1px solid var(--hair); border-bottom:1px solid var(--hair);
-    background:rgba(52,211,153,.07); border-radius:12px}
+    background:rgba(59,130,246,.07); border-radius:12px}
   .wheelcol{height:100%; overflow-y:scroll; scroll-snap-type:y mandatory; scrollbar-width:none;
     width:76px; text-align:center; padding:77px 0; -webkit-overflow-scrolling:touch}
   .wheelcol::-webkit-scrollbar{display:none}
@@ -280,7 +282,7 @@
     transition:transform .16s cubic-bezier(.22,1,.36,1), border-color .2s ease, background-color .2s ease}
   .dchip:active{transform:scale(.95)}
   .dchip.miss{border-color:rgba(251,191,36,.42); color:var(--warn)}
-  .dchip.vac{border-color:rgba(52,211,153,.38); color:var(--a1)}
+  .dchip.vac{border-color:rgba(59,130,246,.38); color:var(--a1); background:var(--aSoftBg)}
   .dayrow{display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--hair);
     border-radius:18px; padding:14px 16px; margin-bottom:10px}
   .dayrow .dl{font-weight:800; font-size:15px; min-width:56px}
@@ -312,9 +314,9 @@
         <svg viewBox="0 0 340 340" aria-hidden="true">
           <defs>
             <linearGradient id="grad" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0%" stop-color="#0E9F6E"/>
-              <stop offset="55%" stop-color="#34D399"/>
-              <stop offset="100%" stop-color="#6EE7B7"/>
+              <stop offset="0%" stop-color="#2563EB"/>
+              <stop offset="55%" stop-color="#3B82F6"/>
+              <stop offset="100%" stop-color="#60A5FA"/>
             </linearGradient>
           </defs>
           <circle class="ring-bg" cx="170" cy="170" r="146"></circle>
@@ -1609,7 +1611,7 @@ function renderDays(p){
 
   var html = '';
   if (arc){
-    html += '<div class="plan" style="border-color:rgba(52,211,153,.35); margin-bottom:14px">' +
+    html += '<div class="plan" style="border-color:rgba(59,130,246,.35); margin-bottom:14px">' +
       '<div class="eyebrow"><span class="dot"></span>' + L('سجل ', 'Log for ') + esc(arc.month) + L(' جاهز كـ PDF', ' is ready as a PDF') + '</div>' +
       '<div class="note">' + L('متاح لحد ', 'Available until ') + esc(shortDate(arc.until)) + L('، وبعد كده بيتشال من الصفحة.', ', then it is removed from this page.') + '</div>' +
       '<button class="primary wide" style="margin-top:10px" onclick="downloadArchive()">' + L('نزّل PDF', 'Download PDF') + '</button>' +
