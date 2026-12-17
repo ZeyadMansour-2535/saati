@@ -154,6 +154,41 @@
     body.loading #pay,body.loading #hours,body.loading #pLeft,body.loading #pDays,
     body.loading #planHead,body.loading #pLine{background:none; color:var(--ink3) !important}
   }
+
+  /* ================= مهمة جديدة ================= */
+  .fab{position:absolute; inset-inline-start:20px; inset-inline-end:20px; bottom:calc(18px + env(safe-area-inset-bottom));
+    height:52px; border:0; border-radius:20px; background:linear-gradient(90deg,var(--a1),var(--a2));
+    color:var(--btnInk); font-size:16px; font-weight:800; font-family:inherit; display:flex; align-items:center;
+    justify-content:center; gap:8px; box-shadow:0 12px 30px rgba(52,211,153,.16);
+    transition:transform .18s cubic-bezier(.22,1,.36,1), filter .18s ease}
+  .fab:active{transform:scale(.972)}
+  .fab svg{width:18px; height:18px; stroke:var(--btnInk); fill:none; stroke-width:2.6; stroke-linecap:round}
+
+  .sheetwrap{position:fixed; inset:0; z-index:50}
+  .sheetwrap.hidden{display:none}
+  .backdrop{position:absolute; inset:0; background:rgba(0,0,0,.6); opacity:0; transition:opacity .26s ease}
+  .sheetwrap.open .backdrop{opacity:1}
+  .sheet{position:absolute; inset-inline:0; bottom:0; margin:0 auto; max-width:560px;
+    background:var(--card); border:1px solid var(--hair); border-bottom:0; border-radius:24px 24px 0 0;
+    padding:20px 18px calc(18px + env(safe-area-inset-bottom));
+    transform:translateY(104%); transition:transform .34s cubic-bezier(.22,1,.36,1); will-change:transform}
+  .sheetwrap.open .sheet{transform:none}
+  .sheet h3{margin:0 0 4px; font-size:18px; font-weight:800; letter-spacing:-.2px}
+  .sheet .hint{color:var(--ink3); font-size:12.5px; line-height:1.7; margin-bottom:14px}
+  .sheet .field{margin-bottom:10px}
+  .sheet .row2{gap:10px; margin-bottom:10px}
+  .sheet .row2 .ghost,.sheet .row2 .primary{height:50px}
+  .grab{width:38px; height:4px; border-radius:99px; background:#2A2A2E; margin:0 auto 14px}
+  .chip{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--a1);
+    border:1px solid rgba(52,211,153,.35); border-radius:999px; padding:2px 9px; margin-top:7px}
+  .chip.wait{color:var(--ink2); border-color:var(--hair)}
+  .task.pending{opacity:.92; border-style:dashed}
+  .toast{position:fixed; inset-inline:0; bottom:calc(88px + env(safe-area-inset-bottom)); margin:0 auto;
+    width:max-content; max-width:86%; background:#17171A; border:1px solid var(--hair); color:var(--ink);
+    font-size:13.5px; padding:10px 16px; border-radius:999px; opacity:0; transform:translateY(12px);
+    transition:opacity .25s ease, transform .25s cubic-bezier(.22,1,.36,1); z-index:60; pointer-events:none;
+    box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .toast.show{opacity:1; transform:none}
 </style>
 </head>
 <body>
@@ -304,13 +339,17 @@
     <span class="pill" id="taskCount">—</span>
   </div>
 
-  <div class="body">
+  <div class="body" style="padding-bottom:96px">
     <div id="taskList"></div>
     <div class="actions">
       <div class="hair"></div>
-      <div class="note" style="text-align:center">المهام بتتضاف من نسخة جوجل، وهنا بتشوفها بس.</div>
+      <div class="note" style="text-align:center">المهمة بتتكتب في ورقة «مهامي» في نفس الشيت.</div>
     </div>
   </div>
+  <button class="fab" onclick="openTaskSheet()">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    مهمة جديدة
+  </button>
 </section>
 
 
@@ -331,6 +370,30 @@
     </div>
   </div>
 </section>
+
+<!-- ================= مهمة جديدة ================= -->
+<div class="sheetwrap hidden" id="taskSheet">
+  <div class="backdrop" onclick="closeTaskSheet()"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="مهمة جديدة">
+    <div class="grab"></div>
+    <h3>مهمة جديدة</h3>
+    <div class="hint">بتتكتب في ورقة «مهامي» في نفس الشيت، وتظهر هنا على طول.</div>
+    <div class="field">
+      <div class="k">المهمة</div>
+      <textarea id="tTask" rows="2" placeholder="اكتب المهمة..."></textarea>
+    </div>
+    <div class="row2">
+      <div class="field"><div class="k">التاريخ</div><input id="tDate" type="date"></div>
+      <div class="field"><div class="k">الوقت (اختياري)</div><input id="tTime" type="time"></div>
+    </div>
+    <div class="row2">
+      <button class="ghost" onclick="closeTaskSheet()">إلغاء</button>
+      <button class="primary" onclick="addTask()">إضافة</button>
+    </div>
+    <div class="note" id="tNote" style="display:none; color:#F87171; margin-top:4px"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
 <script>
@@ -478,14 +541,171 @@ function taskHtml(t){
 
 function renderTasks(p){
   var list = (p && p.tasks) || [];
-  $('taskCount').textContent = list.length ? list.length + ' مهمة' : 'فاضي';
-  if (!list.length){
-    $('taskList').innerHTML = '<div class="empty">مفيش مهام لسه.<br>ضيف مهامك من نسخة جوجل.</div>';
+  var q = queueLoad();
+  var total = list.length + q.length;
+  $('taskCount').textContent = total ? total + ' مهمة' : 'فاضي';
+
+  var html = '';
+  for (var k = 0; k < q.length; k++){
+    html += '<div class="task pending">' +
+      '<div class="tick"></div>' +
+      '<div class="txt"><div class="t">' + esc(q[k].task) + '</div>' +
+      '<div class="m">' + esc(q[k].date || '') + (q[k].time ? ' · ' + esc(q[k].time) : '') + '</div>' +
+      '<div class="chip wait">لسه بتتسجل…</div></div></div>';
+  }
+  for (var i = 0; i < list.length; i++) html += taskHtml(list[i]);
+
+  if (!html){
+    $('taskList').innerHTML = '<div class="empty">مفيش مهام لسه.<br>اضغط «مهمة جديدة» تحت.</div>';
     return;
   }
-  var html = '';
-  for (var i = 0; i < list.length; i++) html += taskHtml(list[i]);
   $('taskList').innerHTML = html;
+}
+
+/* ================= إضافة مهمة من الموبايل ================= */
+var QUEUE = 'saati.queue';
+var lastPayload = null;
+var sending = false;
+
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function todayISO(){
+  var d = new Date();
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+
+function queueLoad(){
+  try {
+    var raw = localStorage.getItem(QUEUE);
+    var a = raw ? JSON.parse(raw) : [];
+    return (a && a.length) ? a : [];
+  } catch (e) { return []; }
+}
+function queueSave(a){ try { localStorage.setItem(QUEUE, JSON.stringify(a)); } catch (e) {} }
+function queueAdd(it){ var a = queueLoad(); a.push(it); queueSave(a); }
+function queueDrop(uid){
+  var a = queueLoad();
+  var keep = [];
+  for (var i = 0; i < a.length; i++) if (a[i].uid !== uid) keep.push(a[i]);
+  queueSave(keep);
+}
+
+function toast(msg){
+  var el = $('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ el.classList.remove('show'); }, 2800);
+}
+
+function openTaskSheet(){
+  $('tTask').value = '';
+  $('tDate').value = todayISO();
+  $('tTime').value = '';
+  $('tNote').style.display = 'none';
+  var w = $('taskSheet');
+  w.classList.remove('hidden');
+  void w.offsetWidth;
+  w.classList.add('open');
+  setTimeout(function(){ try { $('tTask').focus(); } catch (e) {} }, 330);
+  haptic(8);
+}
+
+function closeTaskSheet(){
+  var w = $('taskSheet');
+  if (!w || w.classList.contains('hidden')) return;
+  w.classList.remove('open');
+  setTimeout(function(){ w.classList.add('hidden'); }, 330);
+  try { $('tTask').blur(); } catch (e) {}
+}
+
+function taskExists(p, it){
+  var list = (p && p.tasks) || [];
+  for (var i = 0; i < list.length; i++){
+    var t = list[i];
+    if (String(t.task || '').trim() !== it.task) continue;
+    if (it.date && String(t.date || '') !== it.date) continue;
+    return true;
+  }
+  return false;
+}
+
+/* POST بسيط (text/plain) عشان من غير preflight — Apps Script مايردّش على OPTIONS */
+function postTask(it, cb){
+  var url = String(typeof DATA_URL === 'undefined' ? '' : DATA_URL).trim();
+  if (!url || url.indexOf('http') !== 0){ cb(false); return; }
+  var body = JSON.stringify({ action: 'addTask', task: it.task, date: it.date, time: it.time || '' });
+  try {
+    fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: body
+    }).then(function(){ cb(true); }).catch(function(){ cb(false); });
+  } catch (e) { cb(false); }
+}
+
+/* الطابور: بنبعت، وبعدين بنتأكد من الـ GET إن السطر نزل فعلاً */
+function flushQueue(){
+  if (sending) return;
+  var q = queueLoad();
+  if (!q.length) return;
+  var it = q[0];
+  if (navigator.onLine === false){ if (lastPayload) renderTasks(lastPayload); return; }
+
+  sending = true;
+  postTask(it, function(sent){
+    if (!sent){
+      sending = false;
+      if (lastPayload) renderTasks(lastPayload);
+      return;
+    }
+    var tries = 0;
+    (function check(){
+      tries++;
+      boot(false);
+      setTimeout(function(){
+        if (lastPayload && taskExists(lastPayload, it)){
+          queueDrop(it.uid);
+          sending = false;
+          haptic(12);
+          toast('اتضافت المهمة');
+          if (lastPayload) renderTasks(lastPayload);
+          flushQueue();
+        } else if (tries < 4){
+          check();
+        } else {
+          sending = false;
+          toast('محفوظة على الموبايل، هتتبعت لوحدها لما النت يرجع');
+          if (lastPayload) renderTasks(lastPayload);
+        }
+      }, 1200 * tries);
+    })();
+  });
+}
+
+function addTask(){
+  var txt = ($('tTask').value || '').trim();
+  var note = $('tNote');
+  if (!txt){
+    note.style.display = 'block';
+    note.textContent = 'اكتب المهمة الأول.';
+    haptic(18);
+    return;
+  }
+  var it = {
+    uid: 'q' + Date.now() + Math.floor(Math.random() * 1000),
+    task: txt.slice(0, 200),
+    date: $('tDate').value || todayISO(),
+    time: $('tTime').value || '',
+    at: Date.now()
+  };
+  queueAdd(it);
+  closeTaskSheet();
+  if (lastPayload) renderTasks(lastPayload);
+  toast('بيتسجل...');
+  haptic(10);
+  setTimeout(flushQueue, 150);
 }
 
 function cacheSave(p){
@@ -506,6 +726,7 @@ function paint(p, offline){
     $('stamp').textContent = 'مفيش بيانات';
     return;
   }
+  lastPayload = p;
   renderDash(p);
   renderTasks(p);
   $('stamp').textContent = 'آخر تحديث ' + val(p.updated) + (offline ? ' · نسخة محفوظة على الموبايل' : '');
@@ -582,8 +803,10 @@ boot(false);
 
 /* أول ما الصفحة ترجع من الخلفية، نحدّث البيانات بهدوء */
 document.addEventListener('visibilitychange', function(){
-  if (document.visibilityState === 'visible') boot(false);
+  if (document.visibilityState === 'visible'){ boot(false); flushQueue(); }
 });
+window.addEventListener('online', function(){ flushQueue(); });
+setTimeout(flushQueue, 1500);
 
 if ('serviceWorker' in navigator){
   window.addEventListener('load', function(){

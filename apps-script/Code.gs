@@ -97,6 +97,89 @@ function buildPayload_() {
   };
 }
 
+/* ============================ إضافة مهمة ============================ */
+
+/**
+ * doPost: التطبيق بيضيف مهمة من الموبايل.
+ * البيئة دي مفيهاش headers للـ CORS، فالصفحة بتبعت POST بسيط
+ * (text/plain من غير preflight) وبتتأكد بعدها إن السطر نزل بالـ GET.
+ */
+function doPost(e) {
+  var out;
+  try {
+    var body = {};
+    if (e && e.postData && e.postData.contents) {
+      try { body = JSON.parse(e.postData.contents); } catch (err) { body = {}; }
+    }
+    var action = String(body.action || (e && e.parameter ? e.parameter.action : '') || '');
+    if (action === 'addTask') out = addTask_(body);
+    else out = { ok: false, error: 'طلب مش معروف' };
+  } catch (err) {
+    out = { ok: false, error: 'حصلت مشكلة في السيرفر: ' + (err && err.message ? err.message : String(err)) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/** ورقة المهام بتتعمل لوحدها أول مرة لو مش موجودة */
+function ensureTasksSheet_(ss) {
+  var sh = ss.getSheetByName(TASKS_SHEET);
+  if (sh) return sh;
+  sh = ss.insertSheet(TASKS_SHEET);
+  sh.getRange(1, 1, 1, TASKS_HEADER.length).setValues([TASKS_HEADER]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+function addTask_(body) {
+  var task = String(body.task == null ? '' : body.task).trim();
+  if (!task) return { ok: false, error: 'المهمة فاضية' };
+  if (task.length > 200) task = task.slice(0, 200);
+
+  var date = normalizeDate_(body.date);
+  var time = normalizeTime_(body.time);
+
+  var ss = ss_();
+  var sh = ensureTasksSheet_(ss);
+
+  /* لو نفس المهمة اتبعتت مرتين (الشبكة قطعت والموبايل عاد وأرسل) ما نكررهاش */
+  var last = sh.getLastRow();
+  if (last >= 2) {
+    var n = Math.min(last - 1, 300);
+    var vals = sh.getRange(2, 1, n, TASKS_HEADER.length).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      var d = (vals[i][0] instanceof Date) ? Utilities.formatDate(vals[i][0], TZ, 'yyyy-MM-dd') : String(vals[i][0] || '').trim();
+      var t = (vals[i][1] instanceof Date) ? Utilities.formatDate(vals[i][1], TZ, 'HH:mm') : String(vals[i][1] || '').trim();
+      var x = String(vals[i][2] || '').trim();
+      if (d === date && t === time && x === task) {
+        return { ok: true, dup: true, task: { date: date, time: time, task: task } };
+      }
+    }
+  }
+
+  /* العمود الخامس (تنبيه اتبعت) بيفضل فاضي عشان تنبيه الإيميل
+     اللي في نسخة جوجل يشتغل عليه لو كان مفعّل — التطبيق نفسه
+     مابيبعتش إيميلات ومابيدّعيش إنه بعت. */
+  sh.appendRow([date, time, task, false, '']);
+
+  return { ok: true, dup: false, task: { date: date, time: time, task: task } };
+}
+
+function normalizeDate_(v) {
+  var s = String(v == null ? '' : v).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+}
+
+function normalizeTime_(v) {
+  var s = String(v == null ? '' : v).trim();
+  var m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return '';
+  var h = Number(m[1]);
+  if (h < 0 || h > 23) return '';
+  return pad2_(h) + ':' + m[2];
+}
+
 function ss_() {
   try {
     var a = SpreadsheetApp.getActive();
