@@ -1360,15 +1360,27 @@ function openDays(){
 
 function renderDays(p){
   var list = (p && p.data && p.data.days) || [];
+  var arc = (p && p.archive) || null;
+  lastArchive = arc;
   var body = $('daysBody');
   if (!body) return;
   $('daysCount').textContent = list.length ? list.length + ' يوم' : 'فاضي';
+
+  var html = '';
+  if (arc){
+    html += '<div class="plan" style="border-color:rgba(52,211,153,.35); margin-bottom:14px">' +
+      '<div class="eyebrow"><span class="dot"></span>سجل ' + esc(arc.month) + ' جاهز كـ PDF</div>' +
+      '<div class="note">متاح لحد ' + esc(shortDate(arc.until)) + '، وبعد كده بيتشال من الصفحة.</div>' +
+      '<button class="primary wide" style="margin-top:10px" onclick="downloadArchive()">نزّل PDF</button>' +
+    '</div>';
+  }
+
   if (!list.length){
-    body.innerHTML = '<div class="empty">مفيش أيام مسجلة الشهر ده لسه.</div>';
+    body.innerHTML = html + '<div class="empty">مفيش أيام مسجلة الشهر ده لسه.</div>';
     return;
   }
-  var html = '';
-  for (var i = list.length - 1; i >= 0; i--){
+
+  for (var i = 0; i < list.length; i++){
     var d = list[i];
     var right = d.vac ? 'اجازة' : ((d['in'] || '—') + '  ←  ' + (d.out || '—'));
     html += '<div class="dayrow' + (d.vac ? ' vac' : '') + '">' +
@@ -1378,6 +1390,44 @@ function renderDays(p){
     '</div>';
   }
   body.innerHTML = html;
+}
+
+var lastArchive = null;
+
+/* بينزّل سجل الشهر اللي فات كـ PDF — السيرفر بيبنيه وقت الطلب */
+function downloadArchive(){
+  var arc = lastArchive;
+  if (!arc) return;
+  var url = String(typeof DATA_URL === 'undefined' ? '' : DATA_URL).trim();
+  if (!url || url.indexOf('http') !== 0){ toast('مش مربوط بالبيانات'); return; }
+
+  toast('بجهّز الـ PDF...');
+  haptic(8);
+
+  jsonp(url + '?action=monthPdf&month=' + encodeURIComponent(arc.month), function(ok, d){
+    if (!ok || !d || d.ok !== true || !d.b64){
+      toast((d && d.error) ? d.error : 'مش قادر أطلع الـ PDF');
+      return;
+    }
+    try {
+      var bin = atob(d.b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var blob = new Blob([bytes], { type: 'application/pdf' });
+      var name = d.filename || ('سجل-' + String(arc.month).replace('/', '-') + '.pdf');
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function(){ try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 5000);
+      window.__saatiPdf = { bytes: bytes.length, name: name };
+      toast('نزل الـ PDF');
+    } catch (e) {
+      toast('مش قادر أطلع الـ PDF');
+    }
+  });
 }
 
 /* ================= إعدادات سريعة للشيفت ================= */

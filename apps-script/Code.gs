@@ -67,7 +67,9 @@ var MONTH_MAP = {
 function doGet(e) {
   var out;
   try {
-    out = buildPayload_();
+    var action = (e && e.parameter) ? String(e.parameter.action || '') : '';
+    if (action === 'monthPdf') out = monthPdf_(e.parameter.month);
+    else out = buildPayload_();
   } catch (err) {
     out = { ok: false, error: 'حصلت مشكلة في السيرفر: ' + (err && err.message ? err.message : String(err)) };
   }
@@ -93,8 +95,162 @@ function buildPayload_() {
     updated: dash.updated || '',
     data: dash.data || {},
     plan: dash.plan || {},
-    tasks: tasks
+    tasks: tasks,
+    archive: archiveInfo_()
   };
+}
+
+/* ===================== سجل الشهر اللي فات كـ PDF ===================== */
+
+/** المدة اللي سجل الشهر اللي فات بيفضل فيها في الصفحة (من أول الشهر لحد يوم 5) */
+var ARCHIVE_DAYS = 5;
+
+/** اسم الشهر اللي فات "11/2026" من تاريخ */
+function prevMonthName_(now) {
+  var d = now || new Date();
+  var y = d.getFullYear(), m = d.getMonth();   /* m من 0 لـ 11 */
+  if (m === 0) return '12/' + (y - 1);
+  return m + '/' + y;
+}
+
+/**
+ * هل في سجل شهر فات معروض دلوقتي؟ بيرجع { month, until } أو null.
+ * الشرط: النهارده بين 1 و 5، وورقة الشهر اللي فات موجودة وفيها أيام مسجلة.
+ */
+function archiveInfo_(now) {
+  var d = now || new Date();
+  if (d.getDate() > ARCHIVE_DAYS) return null;
+
+  var name = prevMonthName_(d);
+  var info = monthInfo_(name);
+  if (!info) return null;
+
+  var sh = ss_().getSheetByName(name);
+  if (!sh) return null;
+
+  var any = false;
+  try {
+    var vals = sh.getRange(2, 2, info.days, 2).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][0] == null ? '' : vals[i][0]).trim() || String(vals[i][1] == null ? '' : vals[i][1]).trim()) { any = true; break; }
+    }
+  } catch (e2) { return null; }
+  if (!any) return null;
+
+  var until = Utilities.formatDate(new Date(d.getFullYear(), d.getMonth(), ARCHIVE_DAYS), TZ, 'yyyy-MM-dd');
+  return { month: name, until: until };
+}
+
+/**
+ * بيبني PDF لسجل شهر كامل ويرجعه base64، والتطبيق بيحوّله ملف وينزّله.
+ * بيتعمل وقت الطلب نفسه، مش بيتخزن في Drive، ومش بيلمس ورقة الشهر خالص.
+ * مسموح بس لشهور خلصت (أي شهر قبل شهر النهارده).
+ */
+function monthPdf_(monthName) {
+  var name = String(monthName || '').trim();
+  if (!/^\d{1,2}\/\d{4}$/.test(name)) return { ok: false, error: 'شهر غلط' };
+
+  var info = monthInfo_(name);
+  if (!info) return { ok: false, error: 'شهر غلط' };
+
+  var now = new Date();
+  var curName = (now.getMonth() + 1) + '/' + now.getFullYear();
+  if (name === curName) return { ok: false, error: 'الشهر ده لسه مخلصش' };
+
+  var sh = ss_().getSheetByName(name);
+  if (!sh) return { ok: false, error: 'مفيش ورقة للشهر ده' };
+
+  var cells = cellsForMonth_(name);
+  var hoursCol = 4;
+  var mCol = String(cells.total || '').match(/^([A-Z]+)\d+$/);
+  if (mCol) hoursCol = columnNumber_(mCol[1]);
+
+  var rows = '', total = 0, workedDays = 0, vacDays = 0;
+  var vals;
+  try {
+    vals = sh.getRange(2, 1, info.days, Math.max(hoursCol, 3)).getValues();
+  } catch (e) { return { ok: false, error: 'مش قادر أقرا الشهر' }; }
+
+  for (var i = 0; i < vals.length; i++) {
+    var day = i + 1;
+    var b = pdfTime_(vals[i][1]);
+    var c = pdfTime_(vals[i][2]);
+    var h = num_(vals[i][hoursCol - 1]);
+    var isVac = /اجاز/.test(b) && /اجاز/.test(c);
+    var hasAny = b !== '' || c !== '';
+
+    if (isVac) vacDays++;
+    if (h !== null) { total += h; workedDays++; }
+    if (!hasAny && h === null) continue;
+
+    rows += '<tr' + (isVac ? ' class="vac"' : '') + '>' +
+      '<td class="d">' + day + '</td>' +
+      '<td>' + (isVac ? 'اجازة' : escHtml_(b)) + '</td>' +
+      '<td>' + (isVac ? 'اجازة' : escHtml_(c)) + '</td>' +
+      '<td class="h">' + (h === null ? '' : hours_(h)) + '</td>' +
+    '</tr>';
+  }
+
+  var totalCell = null, payCell = null;
+  try { if (cells.total) totalCell = num_(sh.getRange(cells.total).getValue()); } catch (e3) {}
+  try { if (cells.pay) payCell = num_(sh.getRange(cells.pay).getValue()); } catch (e4) {}
+  if (totalCell !== null) total = totalCell;
+
+  var title = 'سجل شهر ' + arabicNum_(info.m) + '/' + info.y;
+  var html = '<html dir="rtl"><head><meta charset="utf-8"><style>' +
+    'body{font-family:Arial,"Helvetica Neue",sans-serif;padding:18px;color:#111}' +
+    'h1{font-size:19px;margin:0 0 2px}' +
+    '.sub{color:#555;font-size:12px;margin-bottom:12px}' +
+    'table{width:100%;border-collapse:collapse;font-size:12.5px}' +
+    'th,td{border:1px solid #d8d8d8;padding:5px 7px;text-align:center}' +
+    'th{background:#f1f1f1;font-size:12px}' +
+    'tr.vac td{background:#f7f7f7;color:#666}' +
+    'td.h{font-weight:bold}' +
+    '.sum{margin-top:14px;font-size:13px}' +
+    '.sum b{font-size:15px}' +
+    '</style></head><body>' +
+    '<h1>' + title + '</h1>' +
+    '<div class="sub">أيام الشغل: ' + workedDays + ' · أيام أجازة: ' + vacDays + '</div>' +
+    '<table><thead><tr><th>اليوم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table>' +
+    '<div class="sum">إجمالي الساعات: <b>' + hours_(total) + '</b>' +
+    (payCell !== null ? ' · القبض: <b>' + money_(payCell) + '</b>' : '') +
+    '</div></body></html>';
+
+  var blob;
+  try {
+    blob = Utilities.newBlob(html, 'text/html', 'saati.html').getAs('application/pdf');
+  } catch (e5) {
+    return { ok: false, error: 'مش قادر أطلع الـ PDF' };
+  }
+  blob.setName('saati-' + name.replace('/', '-') + '.pdf');
+
+  return {
+    ok: true,
+    month: name,
+    filename: 'سجل-' + name.replace('/', '-') + '.pdf',
+    bytes: blob.getBytes().length,
+    b64: Utilities.base64Encode(blob.getBytes())
+  };
+}
+
+/** خلية وقت في الـ PDF: 12 ساعة زي الشيت، ولو مكتوبة نص بنسيبها */
+function pdfTime_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'h:mm');
+  return String(v == null ? '' : v).trim();
+}
+
+/** "D" -> 4 */
+function columnNumber_(letters) {
+  var s = String(letters || '').toUpperCase(), n = 0;
+  for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+  return n;
+}
+
+function escHtml_(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 /* ============================ إضافة مهمة ============================ */
