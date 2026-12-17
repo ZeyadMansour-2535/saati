@@ -1,7 +1,7 @@
 /* ساعاتي — service worker
    بيحفظ ملفات التطبيق نفسه عشان يفتح من غير نت.
    البيانات بتيجي من جوجل على الشبكة، وآخر نسخة منها محفوظة في المتصفح. */
-var CACHE = 'saati-v16';
+var CACHE = 'saati-v17';
 
 var SHELL = [
   './',
@@ -40,14 +40,19 @@ self.addEventListener('fetch', function (e) {
   /* بيانات جوجل وطلبات JSONP بتمشي على الشبكة ومش بتتحفظ هنا */
   if (url.origin !== self.location.origin) return;
 
+  /* فتح الصفحة: بنعرض النسخة المحفوظة على طول (فتح فوري من غير انتظار الشبكة)،
+     وبنحدّثها في الخلفية عشان المرة الجاية. رقم CACHE بيتغير مع كل نشر، فالنسخة
+     القديمة بتتبدل أول ما الـ service worker الجديد يشتغل. */
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(function (r) {
-        var cp = r.clone();
-        caches.open(CACHE).then(function (c) { c.put('./index.html', cp); });
-        return r;
-      }).catch(function () {
-        return caches.match('./index.html');
+      caches.open(CACHE).then(function (c) {
+        return c.match('./index.html').then(function (hit) {
+          var net = fetch(req).then(function (r) {
+            if (r && r.ok) c.put('./index.html', r.clone());
+            return r;
+          }).catch(function () { return hit; });
+          return hit || net;
+        });
       })
     );
     return;

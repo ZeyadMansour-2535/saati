@@ -622,6 +622,7 @@ function pushHist(state){
 function show(id, opts){
   var back = !!(opts && opts.back);
   var noPush = !!(opts && opts.noPush);
+  var instant = !!(opts && opts.instant);
   var all = document.querySelectorAll('.screen');
   for (var i = 0; i < all.length; i++){
     all[i].classList.add('hidden');
@@ -630,7 +631,7 @@ function show(id, opts){
   var el = $(id);
   if (!el) return;
   el.classList.remove('hidden');
-  if (!reduced()){
+  if (!instant && !reduced()){
     void el.offsetWidth; /* إعادة تشغيل الأنيميشن */
     el.classList.add('enter');
     if (back) el.classList.add('from-back');
@@ -1214,6 +1215,7 @@ function openShiftSheet(){
   else if (inVal && !outVal){ inOn = false; outOn = true; }
   else { inOn = false; outOn = false; }
 
+  buildWheelsOnce();
   var w = $('shiftSheet');
   w.classList.remove('hidden');
   void w.offsetWidth;
@@ -1522,18 +1524,44 @@ function cacheLoad(){
   } catch (e) { return null; }
 }
 
+var lastSig = '';
+
+function stampText(p, offline){
+  return 'آخر تحديث ' + val(p.updated) + (offline ? ' · نسخة محفوظة على الموبايل' : '');
+}
+
 function paint(p, offline){
   if (!p || p.ok === false){
     $('pSub').textContent = (p && p.error) ? p.error : 'البيانات رجعت فاضية.';
     $('stamp').textContent = 'مفيش بيانات';
     return;
   }
+
+  /* نفس البيانات اللي على الشاشة؟ منعيدش الرسم — الشاشة بتفضل زي ما هي */
+  var sig = '';
+  try { sig = JSON.stringify(p) + (offline ? '|off' : ''); } catch (e) { sig = ''; }
+  if (sig && sig === lastSig){
+    lastPayload = p;
+    $('stamp').textContent = stampText(p, offline);
+    return;
+  }
+  lastSig = sig;
+
+  /* بنحفظ مكان التمرير قبل الرسم ونرجّعه بعده عشان الصفحة ما تقفزش */
+  var bodies = document.querySelectorAll('.screen .body');
+  var keep = [];
+  for (var i = 0; i < bodies.length; i++) keep.push(bodies[i].scrollTop);
+
   lastPayload = p;
   renderDash(p);
   renderTasks(p);
   renderDays(p);
   renderDone(p);
-  $('stamp').textContent = 'آخر تحديث ' + val(p.updated) + (offline ? ' · نسخة محفوظة على الموبايل' : '');
+
+  for (var j = 0; j < bodies.length && j < keep.length; j++){
+    if (keep[j] && bodies[j].scrollTop !== keep[j]) bodies[j].scrollTop = keep[j];
+  }
+  $('stamp').textContent = stampText(p, offline);
 }
 
 /* ================= رابط البيانات (بيتخزن على الجهاز بس) ================= */
@@ -1676,15 +1704,21 @@ function boot(force){
   jsonp(url, function(ok, p){ after(ok, p); });
 }
 
-buildWheelCol($('wInH'), 1, 12, false);
-buildWheelCol($('wInM'), 0, 59, true);
-buildWheelCol($('wOutH'), 1, 12, false);
-buildWheelCol($('wOutM'), 0, 59, true);
+/* العجل بيتعمل أول مرة يتفتح فيها شيت الحضور، مش مع فتح التطبيق */
+function buildWheelsOnce(){
+  if (wheelsBuilt) return;
+  wheelsBuilt = true;
+  buildWheelCol($('wInH'), 1, 12, false);
+  buildWheelCol($('wInM'), 0, 59, true);
+  buildWheelCol($('wOutH'), 1, 12, false);
+  buildWheelCol($('wOutM'), 0, 59, true);
+}
+var wheelsBuilt = false;
 
-if (location.hash === '#s-tasks') setTimeout(function(){ show('s-tasks', { noPush: true }); }, 0);
-if (location.hash === '#s-done') setTimeout(function(){ show('s-done', { noPush: true }); }, 0);
-else if (location.hash === '#s-details') setTimeout(function(){ show('s-details', { noPush: true }); }, 0);
-else show('s-main', { noPush: true });
+if (location.hash === '#s-tasks') show('s-tasks', { noPush: true, instant: true });
+else if (location.hash === '#s-done') show('s-done', { noPush: true, instant: true });
+else if (location.hash === '#s-details') show('s-details', { noPush: true, instant: true });
+else show('s-main', { noPush: true, instant: true });
 boot(false);
 
 /* أول ما الصفحة ترجع من الخلفية، نحدّث البيانات بهدوء */
