@@ -35,7 +35,7 @@ var MAX_DOUBLE = 15;
 var RATE_FALLBACK = 3200 / 26 / 8;
 
 var TASKS_SHEET = 'مهامي';
-var TASKS_HEADER = ['التاريخ', 'الوقت', 'المهمة', 'خلصت؟', 'تنبيه اتبعت'];
+var TASKS_HEADER = ['التاريخ', 'الوقت', 'المهمة', 'خلصت؟', 'تنبيه اتبعت', 'تاريخ الخلاص'];
 
 /**
  * مكان الأرقام في كل شهر. أي شهر مش موجود هنا بيتدوّر عليه في الورقة نفسها،
@@ -115,6 +115,7 @@ function doPost(e) {
     if (action === 'addTask') out = addTask_(body);
     else if (action === 'saveShift') out = saveShift_(body);
     else if (action === 'setVacation') out = setVacation_(body);
+    else if (action === 'setTaskDone') out = setTaskDone_(body);
     else out = { ok: false, error: 'طلب مش معروف' };
   } catch (err) {
     out = { ok: false, error: 'حصلت مشكلة في السيرفر: ' + (err && err.message ? err.message : String(err)) };
@@ -123,14 +124,81 @@ function doPost(e) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-/** ورقة المهام بتتعمل لوحدها أول مرة لو مش موجودة */
+/** ورقة المهام بتتعمل لوحدها أول مرة لو مش موجودة،
+ *  ولو موجودة من قبل بنكمّل بس عنوان عمود تاريخ الخلاص من غير ما نلمس أي حاجة تانية */
 function ensureTasksSheet_(ss) {
   var sh = ss.getSheetByName(TASKS_SHEET);
-  if (sh) return sh;
-  sh = ss.insertSheet(TASKS_SHEET);
-  sh.getRange(1, 1, 1, TASKS_HEADER.length).setValues([TASKS_HEADER]).setFontWeight('bold');
-  sh.setFrozenRows(1);
+  if (!sh) {
+    sh = ss.insertSheet(TASKS_SHEET);
+    sh.getRange(1, 1, 1, TASKS_HEADER.length).setValues([TASKS_HEADER]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    return sh;
+  }
+  var head = sh.getRange(1, 1, 1, TASKS_HEADER.length).getValues()[0];
+  var missing = false;
+  for (var i = 0; i < TASKS_HEADER.length; i++) {
+    if (String(head[i] == null ? '' : head[i]).trim() === '') missing = true;
+  }
+  if (missing) {
+    sh.getRange(1, 1, 1, TASKS_HEADER.length).setValues([TASKS_HEADER]).setFontWeight('bold');
+  }
   return sh;
+}
+
+/** خلية تاريخ أو وقت -> نص زي ما بنتعامل بيه في باقي الكود */
+function cellDate_(v) {
+  return (v instanceof Date) ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v == null ? '' : v).trim();
+}
+function cellTime_(v) {
+  return (v instanceof Date) ? Utilities.formatDate(v, TZ, 'HH:mm') : String(v == null ? '' : v).trim();
+}
+
+/**
+ * تعليم مهمة إنها خلصت أو رجوعها.
+ * body: { row, task, date, time, done:true|false }
+ * - بيكتب D (خلصت؟) TRUE/FALSE و F (تاريخ الخلاص) بتاريخ النهارده أو فاضي.
+ * - لو رقم الصف اتغيّر (حد زوّد صف مثلاً) بيدوّر على نفس المهمة بالتاريخ والوقت.
+ */
+function setTaskDone_(body) {
+  var b = body || {};
+  var done = b.done === true || String(b.done).toLowerCase() === 'true';
+  var wantRow = Number(b.row) || 0;
+  var taskTxt = String(b.task == null ? '' : b.task).trim();
+  var dateTxt = String(b.date == null ? '' : b.date).trim();
+  var timeTxt = String(b.time == null ? '' : b.time).trim();
+
+  if (!taskTxt) return { ok: false, error: 'مفيش مهمة' };
+
+  var ss = ss_();
+  var sh = ensureTasksSheet_(ss);
+  var last = sh.getLastRow();
+  if (last < 2) return { ok: false, error: 'مفيش مهام في الشيت' };
+
+  var n = Math.min(last - 1, 300);
+  var vals = sh.getRange(2, 1, n, TASKS_HEADER.length).getValues();
+
+  var hit = 0;
+  if (wantRow >= 2 && wantRow <= last) {
+    var idx = wantRow - 2;
+    if (idx < vals.length && String(vals[idx][2] == null ? '' : vals[idx][2]).trim() === taskTxt) hit = wantRow;
+  }
+  if (!hit) {
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][2] == null ? '' : vals[i][2]).trim() !== taskTxt) continue;
+      if (dateTxt && cellDate_(vals[i][0]) !== dateTxt) continue;
+      if (timeTxt && cellTime_(vals[i][1]) !== timeTxt) continue;
+      hit = i + 2;   /* آخر واحدة مطابقة */
+    }
+  }
+  if (!hit) return { ok: false, error: 'مش لاقي المهمة في الشيت' };
+
+  var today = todayKey_();
+  sh.getRange(hit, 4).setValue(done);
+  var cell = sh.getRange(hit, 6);
+  cell.setNumberFormat('@');
+  cell.setValue(done ? today : '');
+
+  return { ok: true, row: hit, done: done, doneDate: done ? today : '', task: taskTxt };
 }
 
 function addTask_(body) {
@@ -793,18 +861,18 @@ function readTasks_() {
     var task = String(row[2] || '').trim();
     if (!task) continue;
 
-    var dateStr = (row[0] instanceof Date)
-      ? Utilities.formatDate(row[0], TZ, 'yyyy-MM-dd')
-      : String(row[0] || '').trim();
-    var timeStr = (row[1] instanceof Date)
-      ? Utilities.formatDate(row[1], TZ, 'HH:mm')
-      : String(row[1] || '').trim();
+    var dateStr = cellDate_(row[0]);
+    var timeStr = cellTime_(row[1]);
+    var isDone = row[3] === true || String(row[3]).toUpperCase() === 'TRUE';
+    var doneDate = cellDate_(row[5]);
 
     out.push({
+      row: i + 2,
       date: dateStr,
       time: timeStr,
       task: task,
-      done: row[3] === true || String(row[3]).toUpperCase() === 'TRUE',
+      done: isDone,
+      doneDate: isDone ? doneDate : '',
       today: dateStr === tk,
       sortKey: (dateStr || tk) + ' ' + (timeStr || '99:99')
     });
@@ -814,7 +882,8 @@ function readTasks_() {
 
   var clean = [];
   for (var j = 0; j < out.length; j++) {
-    clean.push({ date: out[j].date, time: out[j].time, task: out[j].task, done: out[j].done, today: out[j].today });
+    clean.push({ row: out[j].row, date: out[j].date, time: out[j].time, task: out[j].task,
+                 done: out[j].done, doneDate: out[j].doneDate, today: out[j].today });
   }
   return clean;
 }

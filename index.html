@@ -84,6 +84,8 @@
   .tick{flex:0 0 26px; width:26px; height:26px; border-radius:50%; border:2px solid #3F3F46;
     display:flex; align-items:center; justify-content:center; margin-top:2px; padding:0; background:transparent}
   .tick.on{background:linear-gradient(180deg,var(--a1),var(--a2)); border-color:transparent}
+  button.tick{background:transparent; padding:0; margin-top:2px; display:flex; align-items:center; justify-content:center}
+  button.tick.on{background:linear-gradient(180deg,var(--a1),var(--a2))}
   .tick svg{width:14px; height:14px; stroke:var(--btnInk); fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round}
   .task .t{font-size:16px; font-weight:600; line-height:1.5; word-wrap:break-word}
   .task .m{color:var(--ink3); font-size:12.5px; margin-top:3px; letter-spacing:.2px}
@@ -410,6 +412,7 @@
     <span class="title">المهام</span>
     <span class="spacer"></span>
     <span class="pill" id="taskCount">—</span>
+    <button class="pill" style="background:transparent; font-family:inherit" onclick="openDone()">المنجزة</button>
   </div>
 
   <div class="body" style="padding-bottom:96px">
@@ -425,6 +428,16 @@
   </button>
 </section>
 
+
+<!-- ================= المهام المنجزة ================= -->
+<section class="screen hidden" id="s-done">
+  <div class="appbar">
+    <span class="title">المهام المنجزة</span>
+    <span class="spacer"></span>
+    <span class="pill" id="doneCount">—</span>
+  </div>
+  <div class="body" id="doneBody"></div>
+</section>
 
 <!-- ================= سجل الأيام ================= -->
 <section class="screen hidden" id="s-days">
@@ -751,20 +764,117 @@ function renderDash(p){
   $('foot').textContent = val(d.month) + ' · آخر تحديث ' + val(p && p.updated);}
 
 function taskHtml(t){
+  var meta = (t.today ? '<span class="now">النهارده</span>' : esc(t.date || '')) +
+             (t.time ? ' · ' + esc(t.time) : '');
+  if (t.done && t.doneDate) meta += ' · خلصت ' + esc(shortDate(t.doneDate));
   return '<div class="task' + (t.done ? ' done' : '') + (t.today ? ' today' : '') + '">' +
-    '<div class="tick' + (t.done ? ' on' : '') + '">' +
+    '<button type="button" class="tick' + (t.done ? ' on' : '') + '" onclick="tickTask(' + (t.row || 0) + ')" aria-label="' + (t.done ? 'شيل علامة الخلاص' : 'علّمها خلصت') + '">' +
       (t.done ? '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>' : '') +
-    '</div>' +
+    '</button>' +
     '<div class="txt">' +
       '<div class="t">' + esc(t.task) + '</div>' +
-      '<div class="m">' + (t.today ? '<span class="now">النهارده</span>' : esc(t.date || '')) +
-        (t.time ? ' · ' + esc(t.time) : '') + '</div>' +
+      '<div class="m">' + meta + '</div>' +
     '</div>' +
   '</div>';
 }
 
+/* "2026-12-17" -> "17/12" */
+function shortDate(s){
+  var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? (m[3] + '/' + m[2]) : String(s || '');
+}
+
+var lastTasks = [];
+
+/* تعليم المهمة إنها خلصت أو رجوعها — بيتكتب في الشيت */
+function findTask(row, text){
+  for (var i = 0; i < lastTasks.length; i++){
+    if (lastTasks[i].row === row) return lastTasks[i];
+  }
+  for (var j = 0; j < lastTasks.length; j++){
+    if (String(lastTasks[j].task || '') === String(text || '')) return lastTasks[j];
+  }
+  return null;
+}
+
+function tickTask(row){
+  var t = findTask(row);
+  if (!t) return;
+  var want = !t.done;
+  var label = t.task;
+  t.done = want;
+  t.doneDate = want ? todayISO() : '';
+  renderTasks(lastPayload);
+  renderDone(lastPayload);
+  haptic(10);
+  toast(want ? 'خلصت ✓' : 'رجعت زي ما كانت');
+
+  postAction({ action: 'setTaskDone', row: t.row, task: label, date: t.date, time: t.time, done: want }, function(sent){
+    if (!sent){
+      var back = findTask(row, label);
+      if (back){ back.done = !want; back.doneDate = want ? '' : back.doneDate; }
+      renderTasks(lastPayload);
+      renderDone(lastPayload);
+      toast('محتاج نت عشان تتسجل');
+      return;
+    }
+    var tries = 0;
+    (function check(){
+      tries++;
+      boot(false);
+      setTimeout(function(){
+        var now = findTask(row, label);
+        if (now && !!now.done === want) return;
+        if (tries < 4) { check(); return; }
+        toast('مش قادر أتأكد إنها اتسجلت — افتح ورقة «مهامي» وشوف');
+      }, 1100 * tries);
+    })();
+  });
+}
+
+function openDone(){
+  show('s-done');
+}
+
+/* الشهر اللي التطبيق شايفه "12/2026" -> "2026-12" */
+function monthPrefix(p){
+  var mm = (p && p.data && p.data.month) ? String(p.data.month) : '';
+  var m = mm.match(/^(\d{1,2})\/(\d{4})$/);
+  if (m) return m[2] + '-' + ('0' + m[1]).slice(-2);
+  var d = new Date();
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+}
+
+function renderDone(p){
+  var body = $('doneBody');
+  if (!body) return;
+  var pre = monthPrefix(p);
+  var list = ((p && p.tasks) || []).filter(function(t){
+    return t.done && t.doneDate && String(t.doneDate).slice(0, 7) === pre;
+  });
+  list.sort(function(a, b){ return a.doneDate < b.doneDate ? 1 : (a.doneDate > b.doneDate ? -1 : 0); });
+  $('doneCount').textContent = list.length ? list.length + ' مهمة' : 'فاضي';
+  if (!list.length){
+    body.innerHTML = '<div class="empty">مفيش مهام خلصتها الشهر ده لسه.<br>علّم على أي مهمة في شاشة المهام.</div>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < list.length; i++){
+    var t = list[i];
+    html += '<div class="dayrow">' +
+      '<div class="dl">' + esc(shortDate(t.doneDate)) + '</div>' +
+      '<div class="dt">' + esc(t.task) + '</div>' +
+      '<div class="dh">' +
+        '<svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:var(--a1);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12l5 5L20 6"/></svg>' +
+      '</div>' +
+    '</div>';
+  }
+  body.innerHTML = html;
+}
+
 function renderTasks(p){
   var list = (p && p.tasks) || [];
+  lastTasks = list;
   var q = queueLoad();
   var total = list.length + q.length;
   $('taskCount').textContent = total ? total + ' مهمة' : 'فاضي';
@@ -1371,6 +1481,7 @@ function paint(p, offline){
   renderDash(p);
   renderTasks(p);
   renderDays(p);
+  renderDone(p);
   $('stamp').textContent = 'آخر تحديث ' + val(p.updated) + (offline ? ' · نسخة محفوظة على الموبايل' : '');
 }
 
@@ -1445,6 +1556,7 @@ buildWheelCol($('wOutH'), 1, 12, false);
 buildWheelCol($('wOutM'), 0, 59, true);
 
 if (location.hash === '#s-tasks') setTimeout(function(){ show('s-tasks', { noPush: true }); }, 0);
+if (location.hash === '#s-done') setTimeout(function(){ show('s-done', { noPush: true }); }, 0);
 else if (location.hash === '#s-details') setTimeout(function(){ show('s-details', { noPush: true }); }, 0);
 else show('s-main', { noPush: true });
 boot(false);
