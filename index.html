@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0B">
+<meta name="description" content="ساعاتي — ساعات الشغل والقبض وخطة الشهر">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="ساعاتي">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+  :root{
+    --bg:#0A0A0B; --card:#141416; --hair:rgba(255,255,255,.07);
+    --ink:#FAFAFA; --ink2:#A1A1AA; --ink3:#71717A;
+    --a1:#34D399; --a2:#6EE7B7; --track:#1C1C1F; --btnInk:#052E1E;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%; margin:0}
+  body{background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-variant-numeric:tabular-nums; font-feature-settings:"tnum"}
+  .screen{position:fixed; inset:0; display:flex; flex-direction:column}
+  .hidden{display:none !important}
+  .appbar{display:flex; align-items:center; gap:8px; height:56px; padding:0 20px;
+    background:var(--bg); border-bottom:1px solid var(--hair); flex:0 0 auto}
+  .appbar .title{font-size:16px; font-weight:700; letter-spacing:-.2px}
+  .appbar .spacer{flex:1}
+  .pill{border:1px solid var(--hair); border-radius:999px; padding:5px 12px; font-size:13px; color:var(--ink2)}
+  .iconbtn{width:36px; height:36px; border-radius:50%; background:transparent; border:1px solid var(--hair);
+    display:flex; align-items:center; justify-content:center; padding:0}
+  .iconbtn svg{width:17px; height:17px; stroke:var(--ink2); fill:none; stroke-width:2; stroke-linecap:round}
+  .backbtn{display:flex; align-items:center; background:none; border:0; color:var(--ink); padding:4px}
+  .backbtn svg{width:22px; height:22px; stroke:var(--ink); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+
+  .body{flex:1; overflow-y:auto; padding:24px 20px 20px; display:flex; flex-direction:column; gap:16px}
+
+  .gauge-wrap{display:flex; align-items:center; justify-content:center; padding:8px 0 0}
+  .gauge{position:relative; width:min(74vw,296px); aspect-ratio:1/1}
+  .gauge svg{width:100%; height:100%; display:block}
+  .ring-bg{fill:none; stroke:var(--track); stroke-width:20}
+  .ring-fg{fill:none; stroke:url(#grad); stroke-width:20; stroke-linecap:round; filter:drop-shadow(0 0 12px rgba(52,211,153,.28))}
+  .center{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 18%}
+  .center .label{color:var(--ink3); font-size:12px; letter-spacing:.6px}
+  .center .pay{font-size:44px; font-weight:800; letter-spacing:-.8px; line-height:1.1; margin:6px 0 4px}
+  .center .hours{color:var(--ink2); font-size:15px}
+  .center .hours b{color:var(--a1); font-weight:700}
+
+  .stats{display:flex; gap:12px}
+  .stat{flex:1; background:var(--card); border:1px solid var(--hair); border-radius:20px; padding:14px 16px}
+  .stat .k{color:var(--ink3); font-size:12px; letter-spacing:.5px; margin-bottom:4px}
+  .stat .v{font-size:24px; font-weight:800; letter-spacing:-.4px; line-height:1.2}
+  .stat .v small{font-size:12px; font-weight:500; color:var(--ink2); margin-inline-start:4px; letter-spacing:0}
+
+  .plan{background:var(--card); border:1px solid var(--hair); border-radius:20px; padding:18px}
+  .plan .eyebrow{display:flex; align-items:center; gap:6px; color:var(--ink3); font-size:11.5px; letter-spacing:.9px; margin-bottom:8px}
+  .plan .eyebrow .dot{width:6px; height:6px; border-radius:50%; background:var(--a1)}
+  .plan .head{font-size:13px; color:var(--ink2); font-weight:600; margin-bottom:10px}
+  .plan .big{font-size:17px; font-weight:600; line-height:1.65; letter-spacing:-.2px}
+  .plan .big span{display:block}
+  .plan .note{color:var(--ink3); font-size:12.5px; line-height:1.7; margin-top:10px}
+
+  .actions{margin-top:auto}
+  .hair{height:1px; background:var(--hair); margin:0 0 16px}
+  .row2{display:flex; gap:12px}
+  .ghost{flex:1; height:52px; border-radius:20px; background:transparent; border:1px solid var(--hair);
+    color:var(--ink); font-size:16px; font-weight:700; font-family:inherit; display:flex; align-items:center;
+    justify-content:center; gap:8px}
+  .ghost svg{width:18px; height:18px; stroke:var(--ink2); fill:none; stroke-width:2; stroke-linecap:round}
+  .primary{flex:1.35; height:52px; border:0; border-radius:20px;
+    background:linear-gradient(90deg,var(--a1),var(--a2)); color:var(--btnInk);
+    font-size:16px; font-weight:800; font-family:inherit; letter-spacing:-.2px; width:100%}
+  .primary:active{filter:brightness(.96)}
+
+  .task{display:flex; gap:12px; align-items:flex-start; background:var(--card); border:1px solid var(--hair);
+    border-radius:20px; padding:14px 16px}
+  .task .txt{flex:1; min-width:0}
+  .tick{flex:0 0 26px; width:26px; height:26px; border-radius:50%; border:2px solid #3F3F46;
+    display:flex; align-items:center; justify-content:center; margin-top:2px; padding:0; background:transparent}
+  .tick.on{background:linear-gradient(180deg,var(--a1),var(--a2)); border-color:transparent}
+  .tick svg{width:14px; height:14px; stroke:var(--btnInk); fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round}
+  .task .t{font-size:16px; font-weight:600; line-height:1.5; word-wrap:break-word}
+  .task .m{color:var(--ink3); font-size:12.5px; margin-top:3px; letter-spacing:.2px}
+  .task.done .t{color:var(--ink3); text-decoration:line-through}
+  .task.today .m .now{color:var(--a1)}
+
+  .field{background:var(--card); border:1px solid var(--hair); border-radius:20px; padding:14px 16px}
+  .field .k{color:var(--ink3); font-size:12px; letter-spacing:.6px; margin-bottom:8px}
+  .field input, .field textarea{width:100%; background:transparent; border:0; color:var(--ink);
+    font-family:inherit; font-size:17px; font-weight:600; padding:0; outline:none; resize:none; line-height:1.5}
+  .field input::placeholder, .field textarea::placeholder{color:#52525B; font-weight:500}
+  .pair{display:flex; gap:12px}
+  .pair .field{flex:1}
+  .note{color:var(--ink3); font-size:12.5px; line-height:1.7}
+  .foot{color:var(--ink3); font-size:12px; text-align:center; margin:20px 0 4px; letter-spacing:.2px}
+  .empty{color:var(--ink3); font-size:14px; text-align:center; padding:28px 10px; line-height:1.8}
+  .err{color:#F87171; font-size:13px; line-height:1.7; display:none}
+</style>
+</head>
+<body>
+
+<!-- ================= الرئيسية ================= -->
+<section class="screen" id="s-main">
+  <div class="appbar">
+    <span class="title">ساعاتي</span>
+    <span class="spacer"></span>
+    <span class="pill" id="month">—</span>
+    <button class="iconbtn" onclick="boot(true)" aria-label="تحديث">
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    </button>
+  </div>
+
+  <div class="body">
+    <div class="gauge-wrap">
+      <div class="gauge">
+        <svg viewBox="0 0 340 340" aria-hidden="true">
+          <defs>
+            <linearGradient id="grad" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stop-color="#0E9F6E"/>
+              <stop offset="55%" stop-color="#34D399"/>
+              <stop offset="100%" stop-color="#6EE7B7"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-bg" cx="170" cy="170" r="146"></circle>
+          <circle class="ring-fg" id="ring" cx="170" cy="170" r="146"
+                  transform="rotate(-90 170 170)" stroke-dasharray="917.3" stroke-dashoffset="917.3"></circle>
+        </svg>
+        <div class="center">
+          <div class="label">القبض لحد دلوقتي</div>
+          <div class="pay" id="pay">—</div>
+          <div class="hours"><b id="hours">—</b> ساعة</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">فاضل للهدف</div><div class="v"><span id="pLeft">—</span><small>ساعة</small></div></div>
+      <div class="stat"><div class="k">فاضل في الشهر</div><div class="v"><span id="pDays">—</span><small>يوم</small></div></div>
+    </div>
+
+    <div class="plan">
+      <div class="eyebrow"><span class="dot"></span>خطة الشهر</div>
+      <div class="head" id="planHead">—</div>
+      <div class="big" id="pLine">—</div>
+      <div class="note" id="pSub">—</div>
+    </div>
+    <div class="note" id="stamp" style="text-align:center; font-size:12px; margin-top:-4px">—</div>
+
+    <div class="actions">
+      <div class="hair"></div>
+      <div class="row2">
+        <button class="ghost" onclick="show('s-tasks')">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+          المهام
+        </button>
+        <button class="primary" onclick="show('s-details')">التفاصيل</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= التفاصيل ================= -->
+<section class="screen hidden" id="s-details">
+  <div class="appbar">
+    <button class="backbtn" onclick="show('s-main')" aria-label="رجوع">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+    <span class="title">التفاصيل</span>
+    <span class="spacer"></span>
+    <span class="pill" id="month2">—</span>
+  </div>
+
+  <div class="body">
+    <div>
+      <div class="eyebrow" style="color:var(--ink3); font-size:12px; letter-spacing:.8px; margin-bottom:8px">الساعات</div>
+      <div class="plan" style="padding:0 16px">
+        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--hair)">
+          <span style="color:var(--ink2); font-size:15px">إجمالي ساعات الشهر</span>
+          <span style="font-size:19px; font-weight:700" id="dHours">—</span>
+        </div>
+        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0">
+          <span style="color:var(--ink2); font-size:15px">سعر الساعة</span>
+          <span style="font-size:19px; font-weight:700" id="dRate">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="eyebrow" style="color:var(--ink3); font-size:12px; letter-spacing:.8px; margin-bottom:8px">القبض</div>
+      <div class="plan" style="padding:0 16px">
+        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--hair)">
+          <span style="color:var(--ink2); font-size:15px">القبض لحد دلوقتي</span>
+          <span style="font-size:19px; font-weight:700; color:var(--a1)" id="dPay">—</span>
+        </div>
+        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0">
+          <span style="color:var(--ink2); font-size:15px">القبض + النت</span>
+          <span style="font-size:19px; font-weight:700; color:var(--a1)" id="dPayNet">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="eyebrow" style="color:var(--ink3); font-size:12px; letter-spacing:.8px; margin-bottom:8px">الأهداف</div>
+      <div class="plan" style="padding:0 16px">
+        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--hair)">
+          <span style="color:var(--ink2); font-size:15px">فاضل للـ300 ساعة</span>
+          <span style="font-size:19px; font-weight:700" id="dLeft300">—</span>
+        </div>
+        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--hair)">
+          <span style="color:var(--ink2); font-size:15px">فاضل للـ208 ساعة</span>
+          <span style="font-size:19px; font-weight:700" id="dLeft208">—</span>
+        </div>
+        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--hair)">
+          <span style="color:var(--ink2); font-size:15px">القبض لو وصلت 300</span>
+          <span style="font-size:19px; font-weight:700; color:var(--a1)" id="dPay300">—</span>
+        </div>
+        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0">
+          <span style="color:var(--ink2); font-size:15px">القبض لو وصلت 208</span>
+          <span style="font-size:19px; font-weight:700; color:var(--a1)" id="dPay208">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot" id="foot">—</div>
+  </div>
+</section>
+
+<!-- ================= المهام ================= -->
+<section class="screen hidden" id="s-tasks">
+  <div class="appbar">
+    <button class="backbtn" onclick="show('s-main')" aria-label="رجوع">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+    <span class="title">المهام</span>
+    <span class="spacer"></span>
+    <span class="pill" id="taskCount">—</span>
+  </div>
+
+  <div class="body">
+    <div id="taskList"></div>
+    <div class="actions">
+      <div class="hair"></div>
+      <div class="note" style="text-align:center">المهام بتتضاف من نسخة جوجل، وهنا بتشوفها بس.</div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ================= شاشة البيانات مش مربوطة ================= -->
+<section class="screen hidden" id="s-setup">
+  <div class="appbar"><span class="title">ساعاتي</span></div>
+  <div class="body" style="justify-content:center">
+    <div class="plan" style="text-align:center; padding:26px 20px">
+      <div style="width:64px; height:64px; margin:0 auto 14px; border-radius:50%; border:2px solid var(--hair); display:flex; align-items:center; justify-content:center">
+        <svg viewBox="0 0 24 24" style="width:28px; height:28px; stroke:var(--a1); fill:none; stroke-width:1.8; stroke-linecap:round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5"/><path d="M12 16.4v.01"/></svg>
+      </div>
+      <div style="font-size:19px; font-weight:800; margin-bottom:8px">التطبيق لسه مش مربوط بالبيانات</div>
+      <div class="note" id="setupMsg" style="font-size:14px; line-height:1.9">افتح ملف config.js وحطّ رابط الـ Web app بتاع الشيت في DATA_URL، وبعدين ارفع الملفات تاني على GitHub.</div>
+    </div>
+    <div class="actions">
+      <div class="hair"></div>
+      <button class="primary" onclick="boot(true)">حاول تاني</button>
+    </div>
+  </div>
+</section>
+
+<script src="config.js"></script>
+<script>
+var CIRC = 2 * Math.PI * 146;
+var STORE = 'saati.last';
+
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function val(v){ return (v === undefined || v === null || v === '') ? '-' : v; }
+
+function show(id){
+  var all = document.querySelectorAll('.screen');
+  for (var i = 0; i < all.length; i++) all[i].classList.add('hidden');
+  var el = $(id);
+  el.classList.remove('hidden');
+  var b = el.querySelector('.body');
+  if (b) b.scrollTop = 0;
+}
+function setupMsg(text){ $('setupMsg').textContent = text; }
+
+function renderDash(p){
+  var d = (p && p.data) ? p.data : {};
+  var pl = (p && p.plan) ? p.plan : {};
+  var pct = Math.max(0, Math.min(100, Number(d.pct || 0)));
+
+  $('month').textContent = val(d.month);
+  $('month2').textContent = val(d.month);
+  $('pay').textContent = val(d.pay);
+  $('hours').textContent = val(d.hours);
+
+  var ring = $('ring');
+  ring.setAttribute('stroke-dasharray', CIRC.toFixed(1));
+  ring.setAttribute('stroke-dashoffset', (CIRC * (1 - pct / 100)).toFixed(1));
+
+  $('pLeft').textContent = val(pl.hoursLeft);
+  $('pDays').textContent = val(pl.daysLeft);
+  $('planHead').textContent = 'الوصول لـ' + val(pl.target);
+  $('pLine').innerHTML = String(val(pl.line)).split('|')
+    .map(function(x){ return '<span>' + esc(x) + '</span>'; }).join('');
+  $('pSub').textContent = val(pl.sub);
+
+  $('dHours').textContent = val(d.hours) + ' ساعة';
+  $('dRate').textContent = val(d.rate);
+  $('dPay').textContent = val(d.pay);
+  $('dPayNet').textContent = val(d.payNet);
+  $('dLeft300').textContent = val(d.left300);
+  $('dLeft208').textContent = val(d.left208);
+  $('dPay300').textContent = val(d.pay300);
+  $('dPay208').textContent = val(d.pay208);
+  $('foot').textContent = val(d.month) + ' · آخر تحديث ' + val(p && p.updated);
+}
+
+function taskHtml(t){
+  return '<div class="task' + (t.done ? ' done' : '') + (t.today ? ' today' : '') + '">' +
+    '<div class="tick' + (t.done ? ' on' : '') + '">' +
+      (t.done ? '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>' : '') +
+    '</div>' +
+    '<div class="txt">' +
+      '<div class="t">' + esc(t.task) + '</div>' +
+      '<div class="m">' + (t.today ? '<span class="now">النهارده</span>' : esc(t.date || '')) +
+        (t.time ? ' · ' + esc(t.time) : '') + '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderTasks(p){
+  var list = (p && p.tasks) || [];
+  $('taskCount').textContent = list.length ? list.length + ' مهمة' : 'فاضي';
+  if (!list.length){
+    $('taskList').innerHTML = '<div class="empty">مفيش مهام لسه.<br>ضيف مهامك من نسخة جوجل.</div>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < list.length; i++) html += taskHtml(list[i]);
+  $('taskList').innerHTML = html;
+}
+
+function cacheSave(p){
+  try { localStorage.setItem(STORE, JSON.stringify({ at: Date.now(), payload: p })); } catch (e) {}
+}
+function cacheLoad(){
+  try {
+    var raw = localStorage.getItem(STORE);
+    if (!raw) return null;
+    var o = JSON.parse(raw);
+    return (o && o.payload) ? o.payload : null;
+  } catch (e) { return null; }
+}
+
+function paint(p, offline){
+  if (!p || p.ok === false){
+    $('pSub').textContent = (p && p.error) ? p.error : 'البيانات رجعت فاضية.';
+    $('stamp').textContent = 'مفيش بيانات';
+    return;
+  }
+  renderDash(p);
+  renderTasks(p);
+  $('stamp').textContent = 'آخر تحديث ' + val(p.updated) + (offline ? ' · نسخة محفوظة على الموبايل' : '');
+}
+
+function jsonp(url, cb){
+  var name = '__saati' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+  var el = document.createElement('script');
+  var done = false;
+  function finish(ok, data){
+    if (done) return;
+    done = true;
+    try { delete window[name]; } catch (e) { window[name] = undefined; }
+    if (el.parentNode) el.parentNode.removeChild(el);
+    cb(ok, data);
+  }
+  window[name] = function(d){ finish(true, d); };
+  el.onerror = function(){ finish(false, null); };
+  el.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + name + '&t=' + Date.now();
+  document.head.appendChild(el);
+  setTimeout(function(){ finish(false, null); }, 15000);
+}
+
+function boot(force){
+  var url = String(typeof DATA_URL === 'undefined' ? '' : DATA_URL).trim();
+  if (!url || url.indexOf('http') !== 0){
+    setupMsg('افتح ملف config.js وحطّ رابط الـ Web app بتاع الشيت في DATA_URL، وبعدين ارفع الملفات تاني على GitHub.');
+    show('s-setup');
+    return;
+  }
+  if (force) $('stamp').textContent = 'بيحمّل...';
+
+  var finished = false, timer = null, ctl = null;
+  function after(ok, p){
+    if (finished) return;
+    finished = true;
+    if (timer) clearTimeout(timer);
+    if (ok && p && p.ok !== false){ cacheSave(p); paint(p, false); return; }
+    var last = cacheLoad();
+    if (last){ paint(last, true); return; }
+    if (!p) p = { ok: false, error: 'مش قادر أوصل للبيانات. اتأكد إن النت شغال وإن رابط الـ Web app مظبوط.' };
+    paint(p, false);
+  }
+
+  if (window.fetch){
+    try {
+      ctl = ('AbortController' in window) ? new AbortController() : null;
+      timer = setTimeout(function(){ if (ctl) ctl.abort(); }, 12000);
+      fetch(url, ctl ? { signal: ctl.signal, cache: 'no-store' } : { cache: 'no-store' })
+        .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function(p){ after(true, p); })
+        .catch(function(){ jsonp(url, function(ok, p){ after(ok, p); }); });
+      return;
+    } catch (e) {}
+  }
+  jsonp(url, function(ok, p){ after(ok, p); });
+}
+
+if (location.hash === '#tasks') setTimeout(function(){ show('s-tasks'); }, 0);
+else if (location.hash === '#details') setTimeout(function(){ show('s-details'); }, 0);
+boot(false);
+
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    try { navigator.serviceWorker.register('sw.js'); } catch (e) {}
+  });
+}
+</script>
+</body>
+</html>
