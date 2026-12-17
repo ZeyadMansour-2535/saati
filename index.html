@@ -226,6 +226,15 @@
     color:var(--ink3); transition:color .18s ease, transform .18s ease}
   .wheelitem.on{color:var(--ink)}
   .wsep{width:12px; display:flex; align-items:center; justify-content:center; color:var(--ink3); font-size:22px; font-weight:800}
+
+  /* ================= شرائح الأيام ================= */
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 2px}
+  .dchip{border:1px solid var(--hair); background:rgba(255,255,255,.02); color:var(--ink);
+    border-radius:12px; padding:8px 12px; font-size:14px; font-weight:700; font-family:inherit;
+    transition:transform .16s cubic-bezier(.22,1,.36,1), border-color .2s ease, background-color .2s ease}
+  .dchip:active{transform:scale(.95)}
+  .dchip.miss{border-color:rgba(251,191,36,.42); color:#FBBF24}
+  .dchip.vac{border-color:rgba(52,211,153,.38); color:var(--a1)}
 </style>
 </head>
 <body>
@@ -274,13 +283,22 @@
       <div class="v"><span id="offDays">—</span><small>يوم</small></div>
     </div>
 
+    <div class="plan hidden" id="missCard">
+      <div class="eyebrow"><span class="dot" id="missDot" style="background:#FBBF24"></span><span id="missHead">أيام محتاجة تسجيل</span></div>
+      <div class="chips" id="missList"></div>
+      <div class="note" id="missNote"></div>
+    </div>
+
     <div class="plan shift" id="shiftCard">
       <div class="eyebrow"><span class="dot"></span>شيفت النهارده</div>
       <div class="shiftgrid">
         <div class="slot"><div class="k">حضور</div><div class="v" id="sIn">—</div></div>
         <div class="slot"><div class="k">انصراف</div><div class="v" id="sOut">—</div></div>
       </div>
-      <button class="ghost wide" id="shiftBtn" onclick="openShiftSheet()">تسجيل الحضور والانصراف</button>
+      <div class="row2" style="margin-bottom:0">
+        <button class="ghost" id="vacBtn" onclick="toggleTodayVacation()">أجازة</button>
+        <button class="primary" id="shiftBtn" onclick="openShiftSheet()">تسجيل الحضور والانصراف</button>
+      </div>
       <div class="note nudge" id="sNudge" style="display:none"></div>
     </div>
 
@@ -476,6 +494,21 @@
 
 <div class="toast" id="toast"></div>
 
+<!-- ================= يوم واحد: اجازة أو رجوع ================= -->
+<div class="sheetwrap hidden" id="daySheet">
+  <div class="backdrop" onclick="closeDaySheet()"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="يوم">
+    <div class="grab"></div>
+    <h3 id="dayTitle">—</h3>
+    <div class="hint" id="dayHint">—</div>
+    <div class="row2">
+      <button class="ghost" onclick="closeDaySheet()">إلغاء</button>
+      <button class="primary" onclick="applyDay()" id="dayBtn">اعتبرها اجازة</button>
+    </div>
+    <div class="note" id="dayNote" style="display:none; color:#F87171; margin-top:4px"></div>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script>
 var CIRC = 2 * Math.PI * 146;
@@ -597,7 +630,42 @@ function renderDash(p){
   var sf = d.shift || {};
   if ($('sIn')) $('sIn').textContent = sf['in'] || '—';
   if ($('sOut')) $('sOut').textContent = sf.out || '—';
+  /* أيام محتاجة تسجيل + أيام الاجازة */
+  var miss = d.missing || [], vac = d.vacations || [];
+  var mCard = $('missCard'), mList = $('missList');
+  if (mCard && mList){
+    if (!miss.length && !vac.length){
+      mCard.classList.add('hidden');
+    } else {
+      mCard.classList.remove('hidden');
+      $('missHead').textContent = miss.length ? 'أيام محتاجة تسجيل' : 'أيام مسجلة اجازة';
+      $('missDot').style.background = miss.length ? '#FBBF24' : 'var(--a1)';
+      $('missNote').textContent = miss.length
+        ? 'دوس على اليوم عشان تحطه اجازة. الأيام اللي عليها «اجازة» دوس عليها عشان ترجعها.'
+        : 'دوس على اليوم عشان ترجع الاجازة وتلغى التسجيل.';
+      var mhtml = '';
+      for (var mi = 0; mi < miss.length; mi++){
+        mhtml += '<button class="dchip miss" data-date="' + miss[mi].date + '" data-label="' + miss[mi].label + '" data-on="1">' + miss[mi].label + '</button>';
+      }
+      for (var vi = 0; vi < vac.length; vi++){
+        mhtml += '<button class="dchip vac" data-date="' + vac[vi].date + '" data-label="' + vac[vi].label + '" data-on="0">' + vac[vi].label + ' · اجازة</button>';
+      }
+      mList.innerHTML = mhtml;
+      var btns = mList.querySelectorAll('.dchip');
+      for (var bi = 0; bi < btns.length; bi++){
+        btns[bi].onclick = function(){
+          openDaySheet(this.getAttribute('data-date'), this.getAttribute('data-label'), this.getAttribute('data-on') === '1');
+        };
+      }
+    }
+  }
+
   var sCard = $('shiftCard'), sNd = $('sNudge');
+  if ($('vacBtn')){
+    var isVac = !!sf.vacation;
+    $('vacBtn').textContent = isVac ? 'شيل الاجازة' : 'أجازة';
+    $('vacBtn').classList.toggle('on', isVac);
+  }
   if (sCard && sNd){
     var msg = '';
     if (sf.nudgeIn) msg = 'لسه مسجلتش حضور النهارده';
@@ -1006,6 +1074,98 @@ function postAction(body, cb){
       body: JSON.stringify(body)
     }).then(function(){ cb(true); }).catch(function(){ cb(false); });
   } catch (e) { cb(false); }
+}
+
+/* ================= اجازة النهارده بضغطة ================= */
+function toggleTodayVacation(){
+  var s = ((lastPayload && lastPayload.data && lastPayload.data.shift) || {});
+  var date = s.today || todayISO();
+  var want = !s.vacation;
+  if (s['in'] || s.out){
+    if (want){
+      toast('النهارده فيه تسجيل — امسحه الأول لو اليوم اجازة');
+      haptic(20);
+      return;
+    }
+  }
+  haptic(10);
+  toast(want ? 'بيسجل اجازة...' : 'بيشيل الاجازة...');
+  postAction({ action: 'setVacation', date: date, on: want, force: false }, function(sent){
+    if (!sent){ toast('محتاج نت عشان يتسجل'); return; }
+    var tries = 0;
+    (function check(){
+      tries++;
+      boot(false);
+      setTimeout(function(){
+        var d2 = (lastPayload && lastPayload.data) || {};
+        var v = !!(d2.shift && d2.shift.vacation);
+        if (v === want){
+          haptic(12);
+          toast(want ? 'النهارده اجازة' : 'اتشالت الاجازة');
+        } else if (tries < 4){
+          check();
+        } else {
+          toast('مش قادر أسجلها — يمكن فيه تسجيل شغل في اليوم ده');
+        }
+      }, 1100 * tries);
+    })();
+  });
+}
+
+/* ================= يوم اجازة ================= */
+var dayTarget = { date: '', label: '', on: true };
+
+function openDaySheet(date, label, on){
+  dayTarget.date = date;
+  dayTarget.label = label;
+  dayTarget.on = !!on;
+  $('dayTitle').textContent = label;
+  $('dayHint').textContent = on
+    ? 'مفيش حضور ولا انصراف مسجلين في اليوم ده. تحبه يبقى اجازة؟'
+    : 'اليوم ده مسجل «اجازه». تحب ترجع الاجازة؟';
+  $('dayBtn').textContent = on ? 'اعتبرها اجازة' : 'شيل الاجازة';
+  $('dayNote').style.display = 'none';
+  var w = $('daySheet');
+  w.classList.remove('hidden');
+  void w.offsetWidth;
+  w.classList.add('open');
+  haptic(8);
+}
+
+function closeDaySheet(){
+  var w = $('daySheet');
+  if (!w || w.classList.contains('hidden')) return;
+  w.classList.remove('open');
+  setTimeout(function(){ w.classList.add('hidden'); }, 330);
+}
+
+function applyDay(){
+  var want = dayTarget.on;
+  closeDaySheet();
+  toast('بيسجل...');
+  haptic(10);
+  postAction({ action: 'setVacation', date: dayTarget.date, on: want, force: false }, function(sent){
+    if (!sent){ toast('محتاج نت عشان يتسجل'); return; }
+    var tries = 0;
+    (function check(){
+      tries++;
+      boot(false);
+      setTimeout(function(){
+        var d2 = (lastPayload && lastPayload.data) || {};
+        var vlist = d2.vacations || [];
+        var found = false;
+        for (var i = 0; i < vlist.length; i++) if (vlist[i].date === dayTarget.date) found = true;
+        if (found === want){
+          haptic(12);
+          toast(want ? 'اتسجلت اجازة ' + dayTarget.label : 'اتشالت اجازة ' + dayTarget.label);
+        } else if (tries < 4){
+          check();
+        } else {
+          toast('مش قادر أتأكد إنه اتسجل — افتح الشيت وشوف');
+        }
+      }, 1100 * tries);
+    })();
+  });
 }
 
 function cacheSave(p){

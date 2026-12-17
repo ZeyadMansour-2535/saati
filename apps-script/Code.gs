@@ -114,6 +114,7 @@ function doPost(e) {
     var action = String(body.action || (e && e.parameter ? e.parameter.action : '') || '');
     if (action === 'addTask') out = addTask_(body);
     else if (action === 'saveShift') out = saveShift_(body);
+    else if (action === 'setVacation') out = setVacation_(body);
     else out = { ok: false, error: 'طلب مش معروف' };
   } catch (err) {
     out = { ok: false, error: 'حصلت مشكلة في السيرفر: ' + (err && err.message ? err.message : String(err)) };
@@ -376,6 +377,93 @@ function time12_(v) {
   return h12 + ':' + mm;
 }
 
+/**
+ * كل أيام الشهر اللي فاتت (قبل النهارده) وحالتها من عمودي الحضور والانصراف.
+ * بترجّع: الأيام اللي مفيش فيها أي تسجيل، والأيام المسجلة "اجازه".
+ */
+function monthDaysState_(sh) {
+  var now = new Date();
+  var todayKey = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
+  var monthName = activeMonth_();
+  var info = monthInfo_(monthName);
+  var out = { missing: [], vacation: [], worked: 0 };
+  if (!info) return out;
+
+  var rows = info.days;
+  var vals;
+  try { vals = sh.getRange(2, 1, rows, 3).getValues(); } catch (e) { return out; }
+
+  for (var i = 0; i < vals.length; i++) {
+    var dayNum = i + 1;
+    var key = info.y + '-' + pad2_(info.m) + '-' + pad2_(dayNum);
+    if (key >= todayKey) continue;                 /* النهارده والأيام اللي جاية مش بتتحسب */
+
+    var inText = String(vals[i][1] == null ? '' : vals[i][1]).trim();
+    var outText = String(vals[i][2] == null ? '' : vals[i][2]).trim();
+    var label = info.m + '/' + dayNum;
+
+    var isVac = /اجاز/.test(inText) && /اجاز/.test(outText);
+    if (isVac) { out.vacation.push({ date: key, label: label }); continue; }
+
+    if (inText === '' && outText === '') { out.missing.push({ date: key, label: label }); continue; }
+    out.worked++;
+  }
+  return out;
+}
+
+/**
+ * تسجيل يوم اجازة أو الرجوع فيه.
+ * body: { date:'yyyy-MM-dd', on:true|false, force:true }
+ * - بيحط "اجازه" في خليتي الحضور والانصراف، نفس عرف الشيت.
+ * - بيرفض لو اليوم فيه تسجيل شغل، إلا لو جاله force صريح.
+ * - الرجوع (on:false) بيمسح بس لو الخليتين "اجازه" — مابيمسحش شغل.
+ */
+function setVacation_(body) {
+  var b = body || {};
+  var dateStr = String(b.date || '').trim();
+  var on = b.on !== false;
+  var force = b.force === true;
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return { ok: false, error: 'تاريخ غلط' };
+
+  var p = dateStr.split('-');
+  var y = Number(p[0]), mo = Number(p[1]), dd = Number(p[2]);
+  var target = new Date(y, mo - 1, dd, 12, 0, 0);
+
+  var ss = ss_();
+  var sh = ensureMonthTab_(ss, mo + '/' + y);
+  if (!sh) return { ok: false, error: 'مش قادر أفتح ورقة الشهر' };
+
+  var row = findDayRow_(sh, target);
+  if (!row) return { ok: false, error: 'مش لاقي صف اليوم في الشيت' };
+
+  var inCell = sh.getRange(row, 2);
+  var outCell = sh.getRange(row, 3);
+  var inText = String(inCell.getValue() == null ? '' : inCell.getValue()).trim();
+  var outText = String(outCell.getValue() == null ? '' : outCell.getValue()).trim();
+  var inVac = /اجاز/.test(inText);
+  var outVac = /اجاز/.test(outText);
+  var hasWork = (inText !== '' && !inVac) || (outText !== '' && !outVac);
+
+  if (on) {
+    if (hasWork && !force) {
+      return { ok: false, conflict: true, date: dateStr,
+               message: 'اليوم ده فيه تسجيل شغل (' + inText + ' / ' + outText + ')' };
+    }
+    inCell.setNumberFormat('@');  inCell.setValue('اجازه');
+    outCell.setNumberFormat('@'); outCell.setValue('اجازه');
+    return { ok: true, date: dateStr, vacation: true };
+  }
+
+  if (hasWork) {
+    return { ok: false, conflict: true, date: dateStr,
+             message: 'اليوم ده فيه تسجيل شغل، مش هينفع أمسحه' };
+  }
+  inCell.setNumberFormat('@');  inCell.setValue('');
+  outCell.setNumberFormat('@'); outCell.setValue('');
+  return { ok: true, date: dateStr, vacation: false };
+}
+
 /** حالة الشيفت اللي التطبيق بيعرضها: النهارده + لو فيه شيفت امبارح مفتوح */
 function shiftInfo_(sh) {
   var now = new Date();
@@ -391,6 +479,7 @@ function shiftInfo_(sh) {
   var yOut = readCell_(sh, yRow, 3);
 
   var openYesterday = (yIn !== '' && yOut === '');
+  var todayVacation = /اجاز/.test(todayIn) && /اجاز/.test(todayOut);
 
   return {
     today: Utilities.formatDate(now, TZ, 'yyyy-MM-dd'),
@@ -401,6 +490,7 @@ function shiftInfo_(sh) {
     yIn: yIn,
     yOut: yOut,
     openYesterday: openYesterday,
+    vacation: todayVacation,
     nudgeIn: todayIn === '' && h >= 16,
     nudgeOut: openYesterday && h < NIGHT_CUTOFF
   };
@@ -538,7 +628,9 @@ function getDashboard() {
       offDays: off ? off.days : null,
       offMarked: off ? off.marked : null,
       offDates: off ? off.dates.join(',') : '',
-      shift: (function () { try { return shiftInfo_(sh); } catch (e) { return {}; } })()
+      shift: (function () { try { return shiftInfo_(sh); } catch (e) { return {}; } })(),
+      missing: (function () { try { return monthDaysState_(sh).missing; } catch (e) { return []; } })(),
+      vacations: (function () { try { return monthDaysState_(sh).vacation; } catch (e) { return []; } })()
     },
     plan: buildPlan_(total, rate, monthName)
   };
