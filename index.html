@@ -213,14 +213,14 @@
     transition:color .18s ease, border-color .18s ease, background-color .18s ease, transform .18s cubic-bezier(.22,1,.36,1)}
   .sw.on{color:var(--btnInk); background:linear-gradient(90deg,var(--a1),var(--a2)); border-color:transparent}
   .sw:active{transform:scale(.94)}
-  .wheelwrap{position:relative; height:154px; margin:0 0 6px; display:flex; justify-content:center; gap:6px;
+  .wheelwrap{position:relative; height:198px; margin:0 0 4px; display:flex; justify-content:center; gap:6px;
     transition:opacity .22s ease}
   .wheelwrap.off{opacity:.38}
-  .wheelband{position:absolute; left:12%; right:12%; top:55px; height:44px; pointer-events:none;
+  .wheelband{position:absolute; left:10%; right:10%; top:77px; height:44px; pointer-events:none;
     border-top:1px solid var(--hair); border-bottom:1px solid var(--hair);
     background:rgba(52,211,153,.07); border-radius:12px}
   .wheelcol{height:100%; overflow-y:scroll; scroll-snap-type:y mandatory; scrollbar-width:none;
-    width:72px; text-align:center; padding:55px 0; -webkit-overflow-scrolling:touch}
+    width:76px; text-align:center; padding:77px 0; -webkit-overflow-scrolling:touch}
   .wheelcol::-webkit-scrollbar{display:none}
   .wheelitem{height:44px; line-height:44px; scroll-snap-align:center; font-size:23px; font-weight:700;
     color:var(--ink3); transition:color .18s ease, transform .18s ease}
@@ -838,13 +838,23 @@ function wheelSet(col, v){
   wheelMark(col);
 }
 function wheelVal(col){ return Math.round(col.scrollTop / WITEM); }
-function wheelTime(hc, mc){ return pad2(wheelVal(hc)) + ':' + pad2(wheelVal(mc)); }
+function wheelTime(hc, mc){ return (wheelVal(hc) + 1) + ':' + pad2(wheelVal(mc)); }
+
+/* العجلة 12 ساعة زي ساعة الحيطة، والشيت نفسه بيقرا الحضور مسائي والانصراف صباحي */
+function to24(kind, t12v){
+  var m = String(t12v || '').match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return '';
+  var h = Number(m[1]), mm = m[2];
+  if (kind === 'in') return pad2(h === 12 ? 12 : h + 12) + ':' + mm;
+  return pad2(h === 12 ? 0 : h) + ':' + mm;
+}
 
 function setShiftField(kind, timeStr, on){
   var h = $(kind === 'in' ? 'wInH' : 'wOutH');
   var m = $(kind === 'in' ? 'wInM' : 'wOutM');
   var parts = String(timeStr || '').split(':');
-  wheelSet(h, Number(parts[0] || 0));
+  var hh = Number(parts[0] || 12);
+  wheelSet(h, (hh >= 1 && hh <= 12 ? hh : 12) - 1);
   wheelSet(m, Number(parts[1] || 0));
   if (kind === 'in') shiftTarget.inOn = !!on; else shiftTarget.outOn = !!on;
   applyShiftToggle(kind);
@@ -904,14 +914,17 @@ function openShiftSheet(){
   else if (inVal && !outVal){ inOn = false; outOn = true; }
   else { inOn = false; outOn = false; }
 
-  setShiftField('in', inVal || nowT, inOn);
-  setShiftField('out', outVal || nowT, outOn);
-
   var w = $('shiftSheet');
   w.classList.remove('hidden');
   void w.offsetWidth;
   w.classList.add('open');
   haptic(8);
+
+  /* لازم الشيت يكون ظاهر عشان العجلة تاخد مكانها وتقف على الوقت الصح */
+  requestAnimationFrame(function(){
+    setShiftField('in', inVal || nowT, inOn);
+    setShiftField('out', outVal || nowT, outOn);
+  });
 }
 
 function closeShiftSheet(){
@@ -934,11 +947,11 @@ function saveShift(){
 
   if (shiftTarget.inOn){
     var iv = wheelTime($('wInH'), $('wInM'));
-    if (t12(iv) !== t12(shiftTarget.origIn)) { body['in'] = iv; want.in = t12(iv); }
+    if (iv !== t12(shiftTarget.origIn)) { body['in'] = to24('in', iv); want.in = iv; }
   }
   if (shiftTarget.outOn){
     var ov = wheelTime($('wOutH'), $('wOutM'));
-    if (t12(ov) !== t12(shiftTarget.origOut)) { body.out = ov; want.out = t12(ov); }
+    if (ov !== t12(shiftTarget.origOut)) { body.out = to24('out', ov); want.out = ov; }
   }
 
   if (!want.in && !want.out){
@@ -1083,9 +1096,9 @@ function boot(force){
   jsonp(url, function(ok, p){ after(ok, p); });
 }
 
-buildWheelCol($('wInH'), 0, 23, false);
+buildWheelCol($('wInH'), 1, 12, false);
 buildWheelCol($('wInM'), 0, 59, true);
-buildWheelCol($('wOutH'), 0, 23, false);
+buildWheelCol($('wOutH'), 1, 12, false);
 buildWheelCol($('wOutM'), 0, 59, true);
 
 if (location.hash === '#tasks') setTimeout(function(){ show('s-tasks'); }, 0);
