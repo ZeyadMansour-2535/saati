@@ -207,6 +207,10 @@ function getDashboard() {
   var rate = (pay !== null && total !== null && total > 0) ? pay / total : RATE_FALLBACK;
   var pct = (total === null) ? 0 : Math.max(0, Math.min(100, (total / 300) * 100));
 
+  /* أيام عدت من غير شغل */
+  var off = null;
+  try { off = offDays_(sh); } catch (e) { off = null; }
+
   return {
     ok: true,
     updated: Utilities.formatDate(new Date(), TZ, 'HH:mm'),
@@ -220,10 +224,61 @@ function getDashboard() {
       left208: (total === null) ? '-' : money_(208 - total),
       pay300: money_(rate * 300),
       pay208: money_(rate * 208),
-      pct: Math.round(pct)
+      pct: Math.round(pct),
+      offDays: off ? off.days : null,
+      offMarked: off ? off.marked : null,
+      offDates: off ? off.dates.join(',') : ''
     },
     plan: buildPlan_(total, rate)
   };
+}
+
+/**
+ * أيام عدت من غير شغل: كل يوم في الشهر فات ومفيش فيه ساعات مسجلة.
+ * القواعد اللي ماشية عليها:
+ *  - النهارده مش بيتحسب، لأنه لسه ما خلصش (ممكن تسجل ساعات بعدين).
+ *  - الأيام اللي جاية فاضية في الشيت مش بتتحسب.
+ *  - اليوم المكتوب فيه "اجازه" بيتحسب برضه، لأنه يوم عدّ من غير شغل،
+ *    وبنرجّع كام يوم منهم متسجل "اجازه" عشان يبان الفرق.
+ *  - لو اليوم فيه حضور وانصراف بس الساعات مش محسوبة، بيتعامل كأنه شغل.
+ */
+function offDays_(sh) {
+  var out = { days: 0, marked: 0, dates: [] };
+  var vals;
+  try { vals = sh.getRange('A1:D60').getValues(); } catch (e) { return null; }
+
+  var todayKey = todayKey_();
+
+  for (var r = 0; r < vals.length; r++) {
+    var row = vals[r];
+    var key = dateKeyFromCell_(row[0]);
+    if (!key || key >= todayKey) continue;   /* النهارده أو بعد كده */
+
+    var inText = String(row[1] || '').trim();
+    var outText = String(row[2] || '').trim();
+    var hrs = num_(row[3]);
+    var marked = /اجاز/.test(inText) || /اجاز/.test(outText);
+    var worked = (hrs !== null && hrs > 0) || (!marked && (inText !== '' || outText !== ''));
+    if (worked) continue;
+
+    out.days++;
+    if (marked) out.marked++;
+    out.dates.push(key);
+  }
+  return out;
+}
+
+/** "12/1" أو خلية تاريخ → "2026-12-01" */
+function dateKeyFromCell_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  var s = String(v == null ? '' : v).trim();
+  var m = s.match(/^(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?$/);
+  if (!m) return '';
+  var mm = Number(m[1]), dd = Number(m[2]);
+  var yy = m[3] ? Number(m[3]) : Number(String(MONTH).split('/')[1] || 0);
+  if (yy < 100) yy += 2000;
+  if (!yy || mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
+  return yy + '-' + pad2_(mm) + '-' + pad2_(dd);
 }
 
 function buildPlan_(total, rate) {

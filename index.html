@@ -54,6 +54,9 @@
   .stat .k{color:var(--ink3); font-size:12px; letter-spacing:.5px; margin-bottom:4px}
   .stat .v{font-size:24px; font-weight:800; letter-spacing:-.4px; line-height:1.2}
   .stat .v small{font-size:12px; font-weight:500; color:var(--ink2); margin-inline-start:4px; letter-spacing:0}
+  .stat.slim{display:flex; align-items:center; justify-content:space-between; padding:13px 16px}
+  .stat.slim .k{margin:0}
+  .stat.slim .v{font-size:22px}
 
   .plan{background:var(--card); border:1px solid var(--hair); border-radius:20px; padding:18px}
   .plan .eyebrow{display:flex; align-items:center; gap:6px; color:var(--ink3); font-size:11.5px; letter-spacing:.9px; margin-bottom:8px}
@@ -98,6 +101,59 @@
   .foot{color:var(--ink3); font-size:12px; text-align:center; margin:20px 0 4px; letter-spacing:.2px}
   .empty{color:var(--ink3); font-size:14px; text-align:center; padding:28px 10px; line-height:1.8}
   .err{color:#F87171; font-size:13px; line-height:1.7; display:none}
+
+  /* ================= الحركة والنعومة ================= */
+  .screen{will-change:opacity, transform}
+  .body{overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none}
+  .body::-webkit-scrollbar{width:0; height:0}
+  html{-webkit-text-size-adjust:100%}
+
+  @keyframes screenIn{from{opacity:0; transform:translateY(12px) scale(.994)} to{opacity:1; transform:none}}
+  @keyframes screenBack{from{opacity:0; transform:translateY(-10px) scale(.994)} to{opacity:1; transform:none}}
+  .screen.enter{animation:screenIn .34s cubic-bezier(.22,1,.36,1) both}
+  .screen.enter.from-back{animation-name:screenBack}
+
+  @keyframes rise{from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none}}
+  .screen.enter .body > *{animation:rise .5s cubic-bezier(.22,1,.36,1) both}
+  .screen.enter .body > *:nth-child(1){animation-delay:.03s}
+  .screen.enter .body > *:nth-child(2){animation-delay:.07s}
+  .screen.enter .body > *:nth-child(3){animation-delay:.11s}
+  .screen.enter .body > *:nth-child(4){animation-delay:.15s}
+  .screen.enter .body > *:nth-child(5){animation-delay:.19s}
+  .screen.enter .body > *:nth-child(6){animation-delay:.23s}
+  .screen.enter .body > *:nth-child(n+7){animation-delay:.26s}
+
+  .ring-fg{transition:stroke-dashoffset 1.15s cubic-bezier(.22,1,.36,1)}
+
+  .primary,.ghost,.iconbtn,.backbtn,.task,.tick,.stat,.plan{
+    transition:transform .18s cubic-bezier(.22,1,.36,1), filter .18s ease, background-color .2s ease,
+               border-color .2s ease, opacity .2s ease}
+  .primary:active,.ghost:active{transform:scale(.972)}
+  .iconbtn:active,.backbtn:active{transform:scale(.9)}
+  .task:active{transform:scale(.985)}
+  #stamp,.foot,#taskList .task{transition:opacity .3s ease}
+
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .iconbtn.spin svg{animation:spin .85s linear infinite}
+
+  @keyframes shimmer{0%{background-position:100% 0} 100%{background-position:-100% 0}}
+  body.loading #pay, body.loading #hours, body.loading #pLeft, body.loading #pDays,
+  body.loading #planHead, body.loading #pLine{
+    color:transparent !important; border-radius:9px;
+    background:linear-gradient(90deg,#16161A 0%,#24242A 45%,#16161A 90%);
+    background-size:220% 100%; animation:shimmer 1.25s linear infinite}
+  body.loading #pay{display:inline-block; min-width:56%; min-height:44px}
+  body.loading #hours{display:inline-block; min-width:56px}
+  body.loading #pLeft,body.loading #pDays{display:inline-block; min-width:70px}
+  body.loading #planHead{display:inline-block; min-width:120px}
+  body.loading #pLine{display:block; min-height:48px; min-width:100%}
+  body.loading #pSub{opacity:0}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important; transition:none !important}
+    body.loading #pay,body.loading #hours,body.loading #pLeft,body.loading #pDays,
+    body.loading #planHead,body.loading #pLine{background:none; color:var(--ink3) !important}
+  }
 </style>
 </head>
 <body>
@@ -141,6 +197,11 @@
       <div class="stat"><div class="k">فاضل في الشهر</div><div class="v"><span id="pDays">—</span><small>يوم</small></div></div>
     </div>
 
+    <div class="stat slim hidden" id="offCard">
+      <div class="k">أيام عدت من غير شغل</div>
+      <div class="v"><span id="offDays">—</span><small>يوم</small></div>
+    </div>
+
     <div class="plan">
       <div class="eyebrow"><span class="dot"></span>خطة الشهر</div>
       <div class="head" id="planHead">—</div>
@@ -165,7 +226,7 @@
 <!-- ================= التفاصيل ================= -->
 <section class="screen hidden" id="s-details">
   <div class="appbar">
-    <button class="backbtn" onclick="show('s-main')" aria-label="رجوع">
+    <button class="backbtn" onclick="show('s-main', {back:true})" aria-label="رجوع">
       <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
     </button>
     <span class="title">التفاصيل</span>
@@ -181,9 +242,13 @@
           <span style="color:var(--ink2); font-size:15px">إجمالي ساعات الشهر</span>
           <span style="font-size:19px; font-weight:700" id="dHours">—</span>
         </div>
-        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0">
+        <div class="row" style="display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--hair)">
           <span style="color:var(--ink2); font-size:15px">سعر الساعة</span>
           <span style="font-size:19px; font-weight:700" id="dRate">—</span>
+        </div>
+        <div class="row hidden" id="dOffRow" style="display:flex; justify-content:space-between; padding:14px 0">
+          <span style="color:var(--ink2); font-size:15px">أيام عدت من غير شغل</span>
+          <span style="font-size:19px; font-weight:700; color:var(--a1)" id="dOff">—</span>
         </div>
       </div>
     </div>
@@ -231,7 +296,7 @@
 <!-- ================= المهام ================= -->
 <section class="screen hidden" id="s-tasks">
   <div class="appbar">
-    <button class="backbtn" onclick="show('s-main')" aria-label="رجوع">
+    <button class="backbtn" onclick="show('s-main', {back:true})" aria-label="رجوع">
       <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
     </button>
     <span class="title">المهام</span>
@@ -280,13 +345,68 @@ function esc(s){
 }
 function val(v){ return (v === undefined || v === null || v === '') ? '-' : v; }
 
-function show(id){
+function reduced(){
+  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+}
+function haptic(ms){
+  try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) {}
+}
+
+/* أرقام بتعدّ لهدفها بدل ما تتنط */
+function numParts(t){
+  var s = String(t == null ? '' : t).replace(/,/g, '').trim();
+  if (!s || isNaN(Number(s))) return null;
+  var dec = (s.split('.')[1] || '').length;
+  return { n: Number(s), dec: dec };
+}
+function setNum(el, text, dur){
+  if (!el) return;
+  var target = numParts(text);
+  if (target === null || reduced()){
+    el.textContent = text;
+    el.removeAttribute('data-v');
+    return;
+  }
+  var prev = numParts(el.getAttribute('data-v'));
+  el.setAttribute('data-v', text);
+  var from = prev ? prev.n : 0;
+  if (Math.abs(target.n - from) < 0.005){ el.textContent = text; return; }
+  var started = null, durMs = dur || 800;
+  function fmt(v){
+    var s = v.toFixed(target.dec), p = s.split('.');
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return p.join('.');
+  }
+  function step(ts){
+    if (started === null) started = ts;
+    var t = Math.min(1, (ts - started) / durMs);
+    var e = 1 - Math.pow(1 - t, 3);
+    el.textContent = fmt(from + (target.n - from) * e);
+    if (t < 1) requestAnimationFrame(step); else el.textContent = text;
+  }
+  requestAnimationFrame(step);
+}
+
+var currentView = null;
+function show(id, opts){
+  var back = !!(opts && opts.back);
   var all = document.querySelectorAll('.screen');
-  for (var i = 0; i < all.length; i++) all[i].classList.add('hidden');
+  for (var i = 0; i < all.length; i++){
+    all[i].classList.add('hidden');
+    all[i].classList.remove('enter', 'from-back');
+  }
   var el = $(id);
+  if (!el) return;
   el.classList.remove('hidden');
+  if (!reduced()){
+    void el.offsetWidth; /* إعادة تشغيل الأنيميشن */
+    el.classList.add('enter');
+    if (back) el.classList.add('from-back');
+  }
   var b = el.querySelector('.body');
   if (b) b.scrollTop = 0;
+  if (currentView && currentView !== id) haptic(8);
+  currentView = id;
 }
 function setupMsg(text){ $('setupMsg').textContent = text; }
 
@@ -297,8 +417,8 @@ function renderDash(p){
 
   $('month').textContent = val(d.month);
   $('month2').textContent = val(d.month);
-  $('pay').textContent = val(d.pay);
-  $('hours').textContent = val(d.hours);
+  setNum($('pay'), val(d.pay));
+  setNum($('hours'), val(d.hours));
 
   var ring = $('ring');
   ring.setAttribute('stroke-dasharray', CIRC.toFixed(1));
@@ -306,6 +426,28 @@ function renderDash(p){
 
   $('pLeft').textContent = val(pl.hoursLeft);
   $('pDays').textContent = val(pl.daysLeft);
+  setNum($('pLeft'), val(pl.hoursLeft));
+  setNum($('pDays'), val(pl.daysLeft), 620);
+
+  /* أيام عدت من غير شغل — بتظهر لما السيرفر يبعتها */
+  var offKnown = (d.offDays !== undefined && d.offDays !== null && d.offDays !== '');
+  var offCard = $('offCard');
+  if (offCard){
+    if (offKnown) offCard.classList.remove('hidden');
+    else offCard.classList.add('hidden');
+  }
+  if (offKnown) setNum($('offDays'), String(d.offDays), 620);
+
+  var offRow = $('dOffRow');
+  if (offRow){
+    if (offKnown){
+      offRow.classList.remove('hidden');
+      var mk = (d.offMarked === 0 || d.offMarked) ? Number(d.offMarked) : 0;
+      $('dOff').textContent = String(d.offDays) + ' يوم' + (mk > 0 ? ' (منها ' + mk + ' أجازة)' : '');
+    } else {
+      offRow.classList.add('hidden');
+    }
+  }
   $('planHead').textContent = 'الوصول لـ' + val(pl.target);
   $('pLine').innerHTML = String(val(pl.line)).split('|')
     .map(function(x){ return '<span>' + esc(x) + '</span>'; }).join('');
@@ -319,8 +461,7 @@ function renderDash(p){
   $('dLeft208').textContent = val(d.left208);
   $('dPay300').textContent = val(d.pay300);
   $('dPay208').textContent = val(d.pay208);
-  $('foot').textContent = val(d.month) + ' · آخر تحديث ' + val(p && p.updated);
-}
+  $('foot').textContent = val(d.month) + ' · آخر تحديث ' + val(p && p.updated);}
 
 function taskHtml(t){
   return '<div class="task' + (t.done ? ' done' : '') + (t.today ? ' today' : '') + '">' +
@@ -391,17 +532,28 @@ function jsonp(url, cb){
 function boot(force){
   var url = String(typeof DATA_URL === 'undefined' ? '' : DATA_URL).trim();
   if (!url || url.indexOf('http') !== 0){
+    document.body.classList.remove('loading');
     setupMsg('افتح ملف config.js وحطّ رابط الـ Web app بتاع الشيت في DATA_URL، وبعدين ارفع الملفات تاني على GitHub.');
     show('s-setup');
     return;
   }
-  if (force) $('stamp').textContent = 'بيحمّل...';
+
+  var btn = document.querySelector('#s-main .iconbtn');
+  var hasCache = !!cacheLoad();
+  if (!hasCache) document.body.classList.add('loading');
+  if (btn) btn.classList.add('spin');
+  if (force) { $('stamp').textContent = 'بيحمّل...'; haptic(10); }
 
   var finished = false, timer = null, ctl = null;
+  function stopSpin(){
+    document.body.classList.remove('loading');
+    if (btn) btn.classList.remove('spin');
+  }
   function after(ok, p){
     if (finished) return;
     finished = true;
     if (timer) clearTimeout(timer);
+    stopSpin();
     if (ok && p && p.ok !== false){ cacheSave(p); paint(p, false); return; }
     var last = cacheLoad();
     if (last){ paint(last, true); return; }
@@ -425,7 +577,13 @@ function boot(force){
 
 if (location.hash === '#tasks') setTimeout(function(){ show('s-tasks'); }, 0);
 else if (location.hash === '#details') setTimeout(function(){ show('s-details'); }, 0);
+else show('s-main');
 boot(false);
+
+/* أول ما الصفحة ترجع من الخلفية، نحدّث البيانات بهدوء */
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible') boot(false);
+});
 
 if ('serviceWorker' in navigator){
   window.addEventListener('load', function(){
