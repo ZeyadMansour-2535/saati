@@ -292,11 +292,6 @@
       <div class="stat"><div class="k">فاضل في الشهر</div><div class="v"><span id="pDays">—</span><small>يوم</small></div></div>
     </div>
 
-    <div class="stat slim hidden" id="offCard">
-      <div class="k">أيام عدت من غير شغل</div>
-      <div class="v"><span id="offDays">—</span><small>يوم</small></div>
-    </div>
-
     <div class="plan hidden" id="missCard">
       <div class="eyebrow"><span class="dot" id="missDot" style="background:#FBBF24"></span><span id="missHead">أيام محتاجة تسجيل</span></div>
       <div class="chips" id="missList"></div>
@@ -692,13 +687,8 @@ function renderDash(p){
   setNum($('pDays'), val(pl.daysLeft), 620);
 
   /* أيام عدت من غير شغل — بتظهر لما السيرفر يبعتها */
+  /* أيام عدت من غير شغل — بقت في صفحة التفاصيل بس */
   var offKnown = (d.offDays !== undefined && d.offDays !== null && d.offDays !== '');
-  var offCard = $('offCard');
-  if (offCard){
-    if (offKnown) offCard.classList.remove('hidden');
-    else offCard.classList.add('hidden');
-  }
-  if (offKnown) setNum($('offDays'), String(d.offDays), 620);
 
   var offRow = $('dOffRow');
   if (offRow){
