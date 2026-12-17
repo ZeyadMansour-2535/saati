@@ -3,7 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ساعاتي</title>
 <meta name="theme-color" content="#0A0A0B">
+<script>
+(function(){
+  var t = 'dark', l = 'ar';
+  try {
+    t = localStorage.getItem('saati.theme') || 'dark';
+    l = localStorage.getItem('saati.lang') || 'ar';
+  } catch (e) {}
+  if (t !== 'light') t = 'dark';
+  if (l !== 'en') l = 'ar';
+  var d = document.documentElement;
+  d.setAttribute('data-theme', t);
+  d.setAttribute('lang', l);
+  d.setAttribute('dir', l === 'en' ? 'ltr' : 'rtl');
+  window.__saatiTheme = t;
+  window.__saatiLang = l;
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', t === 'light' ? '#F3F4F5' : '#0A0A0B');
+})();
+</script>
 <meta name="description" content="ساعاتي — ساعات الشغل والقبض وخطة الشهر">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -17,7 +37,25 @@
     --bg:#0A0A0B; --card:#141416; --hair:rgba(255,255,255,.07);
     --ink:#FAFAFA; --ink2:#A1A1AA; --ink3:#71717A;
     --a1:#34D399; --a2:#6EE7B7; --track:#1C1C1F; --btnInk:#052E1E;
+    --soft:rgba(255,255,255,.02); --line2:#3F3F46; --ph:#52525B;
+    --toast:#17171A; --toastSh:rgba(0,0,0,.5); --backdrop:rgba(0,0,0,.6);
+    --grab:#2A2A2E; --sh1:#16161A; --sh2:#24242A;
+    --bad:#F87171; --warn:#FBBF24;
+    --g1:#0E9F6E; --g2:#34D399; --g3:#6EE7B7; --glow:rgba(52,211,153,.28);
   }
+  :root[data-theme="light"]{
+    --bg:#F3F4F5; --card:#FFFFFF; --hair:rgba(9,9,11,.09);
+    --ink:#0B0B0C; --ink2:#52525B; --ink3:#6B7280;
+    --a1:#059669; --a2:#34D399; --track:#E4E4E7; --btnInk:#04261A;
+    --soft:rgba(9,9,11,.035); --line2:#D4D4D8; --ph:#9CA3AF;
+    --toast:#FFFFFF; --toastSh:rgba(9,9,11,.16); --backdrop:rgba(9,9,11,.35);
+    --grab:#D4D4D8; --sh1:#E7E8EA; --sh2:#F5F6F7;
+    --bad:#DC2626; --warn:#B45309;
+    --g1:#047857; --g2:#10B981; --g3:#34D399; --glow:rgba(5,150,105,.22);
+  }
+  #grad stop:nth-child(1){stop-color:var(--g1)}
+  #grad stop:nth-child(2){stop-color:var(--g2)}
+  #grad stop:nth-child(3){stop-color:var(--g3)}
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{height:100%; margin:0}
   body{background:var(--bg); color:var(--ink); overflow:hidden;
@@ -42,7 +80,7 @@
   .gauge{position:relative; width:min(74vw,296px); aspect-ratio:1/1}
   .gauge svg{width:100%; height:100%; display:block}
   .ring-bg{fill:none; stroke:var(--track); stroke-width:20}
-  .ring-fg{fill:none; stroke:url(#grad); stroke-width:20; stroke-linecap:round; filter:drop-shadow(0 0 12px rgba(52,211,153,.28))}
+  .ring-fg{fill:none; stroke:url(#grad); stroke-width:20; stroke-linecap:round; filter:drop-shadow(0 0 12px var(--glow))}
   .center{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 18%}
   .center .label{color:var(--ink3); font-size:12px; letter-spacing:.6px}
   .center .pay{font-size:44px; font-weight:800; letter-spacing:-.8px; line-height:1.1; margin:6px 0 4px}
@@ -81,7 +119,7 @@
   .task{display:flex; gap:12px; align-items:flex-start; background:var(--card); border:1px solid var(--hair);
     border-radius:20px; padding:14px 16px}
   .task .txt{flex:1; min-width:0}
-  .tick{flex:0 0 26px; width:26px; height:26px; border-radius:50%; border:2px solid #3F3F46;
+  .tick{flex:0 0 26px; width:26px; height:26px; border-radius:50%; border:2px solid var(--line2);
     display:flex; align-items:center; justify-content:center; margin-top:2px; padding:0; background:transparent}
   .tick.on{background:linear-gradient(180deg,var(--a1),var(--a2)); border-color:transparent}
   button.tick{background:transparent; padding:0; margin-top:2px; display:flex; align-items:center; justify-content:center}
@@ -96,13 +134,13 @@
   .field .k{color:var(--ink3); font-size:12px; letter-spacing:.6px; margin-bottom:8px}
   .field input, .field textarea{width:100%; background:transparent; border:0; color:var(--ink);
     font-family:inherit; font-size:17px; font-weight:600; padding:0; outline:none; resize:none; line-height:1.5}
-  .field input::placeholder, .field textarea::placeholder{color:#52525B; font-weight:500}
+  .field input::placeholder, .field textarea::placeholder{color:var(--ph); font-weight:500}
   .pair{display:flex; gap:12px}
   .pair .field{flex:1}
   .note{color:var(--ink3); font-size:12.5px; line-height:1.7}
   .foot{color:var(--ink3); font-size:12px; text-align:center; margin:20px 0 4px; letter-spacing:.2px}
   .empty{color:var(--ink3); font-size:14px; text-align:center; padding:28px 10px; line-height:1.8}
-  .err{color:#F87171; font-size:13px; line-height:1.7; display:none}
+  .err{color:var(--bad); font-size:13px; line-height:1.7; display:none}
 
   /* ================= الحركة والنعومة ================= */
   .screen{will-change:opacity, transform}
@@ -142,7 +180,7 @@
   body.loading #pay, body.loading #hours, body.loading #pLeft, body.loading #pDays,
   body.loading #planHead, body.loading #pLine{
     color:transparent !important; border-radius:9px;
-    background:linear-gradient(90deg,#16161A 0%,#24242A 45%,#16161A 90%);
+    background:linear-gradient(90deg,var(--sh1) 0%,var(--sh2) 45%,var(--sh1) 90%);
     background-size:220% 100%; animation:shimmer 1.25s linear infinite}
   body.loading #pay{display:inline-block; min-width:56%; min-height:44px}
   body.loading #hours{display:inline-block; min-width:56px}
@@ -168,7 +206,7 @@
 
   .sheetwrap{position:fixed; inset:0; z-index:50}
   .sheetwrap.hidden{display:none}
-  .backdrop{position:absolute; inset:0; background:rgba(0,0,0,.6); opacity:0; transition:opacity .26s ease}
+  .backdrop{position:absolute; inset:0; background:var(--backdrop); opacity:0; transition:opacity .26s ease}
   .sheetwrap.open .backdrop{opacity:1}
   .sheet{position:absolute; inset-inline:0; bottom:0; margin:0 auto; max-width:560px;
     background:var(--card); border:1px solid var(--hair); border-bottom:0; border-radius:24px 24px 0 0;
@@ -180,21 +218,21 @@
   .sheet .field{margin-bottom:10px}
   .sheet .row2{gap:10px; margin-bottom:10px}
   .sheet .row2 .ghost,.sheet .row2 .primary{height:50px}
-  .grab{width:38px; height:4px; border-radius:99px; background:#2A2A2E; margin:0 auto 14px}
+  .grab{width:38px; height:4px; border-radius:99px; background:var(--grab); margin:0 auto 14px}
   .chip{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--a1);
     border:1px solid rgba(52,211,153,.35); border-radius:999px; padding:2px 9px; margin-top:7px}
   .chip.wait{color:var(--ink2); border-color:var(--hair)}
   .task.pending{opacity:.92; border-style:dashed}
   .toast{position:fixed; inset-inline:0; bottom:calc(88px + env(safe-area-inset-bottom)); margin:0 auto;
-    width:max-content; max-width:86%; background:#17171A; border:1px solid var(--hair); color:var(--ink);
+    width:max-content; max-width:86%; background:var(--toast); border:1px solid var(--hair); color:var(--ink);
     font-size:13.5px; padding:10px 16px; border-radius:999px; opacity:0; transform:translateY(12px);
     transition:opacity .25s ease, transform .25s cubic-bezier(.22,1,.36,1); z-index:60; pointer-events:none;
-    box-shadow:0 12px 30px rgba(0,0,0,.5)}
+    box-shadow:0 12px 30px var(--toastSh)}
   .toast.show{opacity:1; transform:none}
 
   /* ================= الشيفت ================= */
   .shiftgrid{display:flex; gap:12px; margin:2px 0 14px}
-  .shiftgrid .slot{flex:1; background:rgba(255,255,255,.02); border:1px solid var(--hair);
+  .shiftgrid .slot{flex:1; background:var(--soft); border:1px solid var(--hair);
     border-radius:16px; padding:10px 14px}
   .shiftgrid .slot .k{color:var(--ink3); font-size:12px; letter-spacing:.5px; margin-bottom:2px}
   .shiftgrid .slot .v{font-size:22px; font-weight:800; letter-spacing:-.4px}
@@ -205,7 +243,7 @@
   .sheet .pair2{display:flex; gap:10px}
   .sheet .pair2 .field{flex:1}
   .sheet .hint2{color:var(--ink3); font-size:12px; margin-top:-4px; margin-bottom:10px}
-  .warnline{color:#FBBF24; font-size:12px; margin-top:2px; margin-bottom:8px}
+  .warnline{color:var(--warn); font-size:12px; margin-top:2px; margin-bottom:8px}
 
   /* ================= عجلة الوقت ================= */
   .fhead{display:flex; align-items:center; justify-content:space-between; margin:6px 0 4px}
@@ -229,7 +267,7 @@
   .wheelitem.on{color:var(--ink)}
   .wsep{width:12px; display:flex; align-items:center; justify-content:center; color:var(--ink3); font-size:22px; font-weight:800}
   .ampm{display:flex; flex-direction:column; justify-content:center; gap:8px; padding:0 2px}
-  .amp{width:46px; height:38px; border-radius:12px; border:1px solid var(--hair); background:rgba(255,255,255,.02);
+  .amp{width:46px; height:38px; border-radius:12px; border:1px solid var(--hair); background:var(--soft);
     color:var(--ink3); font-size:16px; font-weight:800; font-family:inherit;
     transition:transform .16s cubic-bezier(.22,1,.36,1), color .18s ease, border-color .18s ease, background-color .18s ease}
   .amp.on{color:var(--btnInk); background:linear-gradient(90deg,var(--a1),var(--a2)); border-color:transparent}
@@ -237,17 +275,17 @@
 
   /* ================= شرائح الأيام ================= */
   .chips{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 2px}
-  .dchip{border:1px solid var(--hair); background:rgba(255,255,255,.02); color:var(--ink);
+  .dchip{border:1px solid var(--hair); background:var(--soft); color:var(--ink);
     border-radius:12px; padding:8px 12px; font-size:14px; font-weight:700; font-family:inherit;
     transition:transform .16s cubic-bezier(.22,1,.36,1), border-color .2s ease, background-color .2s ease}
   .dchip:active{transform:scale(.95)}
-  .dchip.miss{border-color:rgba(251,191,36,.42); color:#FBBF24}
+  .dchip.miss{border-color:rgba(251,191,36,.42); color:var(--warn)}
   .dchip.vac{border-color:rgba(52,211,153,.38); color:var(--a1)}
   .dayrow{display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--hair);
     border-radius:18px; padding:14px 16px; margin-bottom:10px}
   .dayrow .dl{font-weight:800; font-size:15px; min-width:56px}
   .dayrow .dt{flex:1; color:var(--ink2); font-size:14px; letter-spacing:.2px}
-  .dayrow .dh{color:var(--a1); font-size:13px; font-weight:800; min-width:52px; text-align:left}
+  .dayrow .dh{color:var(--a1); font-size:13px; font-weight:800; min-width:52px; text-align:end}
   .dayrow.vac .dt{color:var(--a1); font-weight:700}
 </style>
 </head>
@@ -258,8 +296,12 @@
   <div class="appbar">
     <span class="title">ساعاتي</span>
     <span class="spacer"></span>
+    <button class="iconbtn" id="themeBtn" onclick="toggleTheme()" aria-label="فاتح أو غامق">
+      <svg viewBox="0 0 24 24" id="themeIcon"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4.2"/></svg>
+    </button>
+    <button class="iconbtn" id="langBtn" onclick="toggleLang()" aria-label="عربي أو إنجليزي" style="font-size:12.5px;font-weight:800;font-family:inherit;color:var(--ink2);letter-spacing:0">EN</button>
     <span class="pill" id="month">—</span>
-    <button class="iconbtn" onclick="boot(true)" aria-label="تحديث">
+    <button class="iconbtn" id="refreshBtn" onclick="boot(true)" aria-label="تحديث">
       <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
     </button>
   </div>
@@ -332,6 +374,10 @@
   <div class="appbar">
     <span class="title">التفاصيل</span>
     <span class="spacer"></span>
+    <button class="iconbtn" id="themeBtn2" onclick="toggleTheme()" aria-label="فاتح أو غامق">
+      <svg viewBox="0 0 24 24" id="themeIcon2"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4.2"/></svg>
+    </button>
+    <button class="iconbtn" id="langBtn2" onclick="toggleLang()" aria-label="عربي أو إنجليزي" style="font-size:12.5px;font-weight:800;font-family:inherit;color:var(--ink2);letter-spacing:0">EN</button>
     <span class="pill" id="month2">—</span>
   </div>
 
@@ -564,6 +610,181 @@
 var CIRC = 2 * Math.PI * 146;
 var STORE = 'saati.last';
 
+/* ================= المظهر واللغة ================= */
+var THEME = window.__saatiTheme || 'dark';
+var LANG  = window.__saatiLang  || 'ar';
+
+function L(ar, en){ return LANG === 'en' ? en : ar; }
+
+/* الشيت بيرجّع الوقت بـ ص/م — بنحوّله لـ AM/PM وقت العرض بس */
+function ampmText(v){
+  var s = String(v == null ? '' : v);
+  if (LANG !== 'en' || !s) return s;
+  return s.replace(/\u0635/g, ' AM').replace(/\u0645/g, ' PM').replace(/\s+/g, ' ').trim();
+}
+function cnt(n, arWord, enOne, enMany){
+  var v = Number(n) || 0;
+  if (LANG === 'en') return v + ' ' + (v === 1 ? enOne : enMany);
+  return v + ' ' + arWord;
+}
+
+/* نصوص الشاشات الثابتة: العربي هو الأصل، والقاموس بيترجمه وقت الحاجة */
+var STATIC_AR = {
+  '\u0633\u0627\u0639\u0627\u062a\u064a': 'Saati',
+  '\u0627\u0644\u0642\u0628\u0636 \u0644\u062d\u062f \u062f\u0644\u0648\u0642\u062a\u064a': 'Pay so far',
+  '\u0633\u0627\u0639\u0629': 'hours',
+  '\u0641\u0627\u0636\u0644 \u0644\u0644\u0647\u062f\u0641': 'Left to target',
+  '\u0641\u0627\u0636\u0644 \u0641\u064a \u0627\u0644\u0634\u0647\u0631': 'Left in month',
+  '\u064a\u0648\u0645': 'days',
+  '\u0623\u064a\u0627\u0645 \u0645\u062d\u062a\u0627\u062c\u0629 \u062a\u0633\u062c\u064a\u0644': 'Days to log',
+  '\u0634\u064a\u0641\u062a \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0647': "Today's shift",
+  '\u062d\u0636\u0648\u0631': 'Check-in',
+  '\u0627\u0646\u0635\u0631\u0627\u0641': 'Check-out',
+  '\u0623\u062c\u0627\u0632\u0629': 'Vacation',
+  '\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062d\u0636\u0648\u0631 \u0648\u0627\u0644\u0627\u0646\u0635\u0631\u0627\u0641': 'Log attendance',
+  '\u0633\u062c\u0644 \u0627\u0644\u0623\u064a\u0627\u0645': 'Days log',
+  '\u0627\u0644\u0645\u0647\u0627\u0645': 'Tasks',
+  '\u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644': 'Details',
+  '\u062e\u0637\u0629 \u0627\u0644\u0634\u0647\u0631': 'Month plan',
+  '\u0627\u0644\u0633\u0627\u0639\u0627\u062a': 'Hours',
+  '\u0625\u062c\u0645\u0627\u0644\u064a \u0633\u0627\u0639\u0627\u062a \u0627\u0644\u0634\u0647\u0631': 'Hours this month',
+  '\u0633\u0639\u0631 \u0627\u0644\u0633\u0627\u0639\u0629': 'Hour rate',
+  '\u0623\u064a\u0627\u0645 \u0639\u062f\u062a \u0645\u0646 \u063a\u064a\u0631 \u0634\u063a\u0644': 'Days passed with no work',
+  '\u0627\u0644\u0642\u0628\u0636': 'Pay',
+  '\u0627\u0644\u0642\u0628\u0636 + \u0627\u0644\u0646\u062a': 'Pay + net',
+  '\u0627\u0644\u0623\u0647\u062f\u0627\u0641': 'Targets',
+  '\u0641\u0627\u0636\u0644 \u0644\u0644\u0640300 \u0633\u0627\u0639\u0629': 'Left to 300 hours',
+  '\u0641\u0627\u0636\u0644 \u0644\u0644\u0640208 \u0633\u0627\u0639\u0629': 'Left to 208 hours',
+  '\u0627\u0644\u0642\u0628\u0636 \u0644\u0648 \u0648\u0635\u0644\u062a 300': 'Pay at 300 hours',
+  '\u0627\u0644\u0642\u0628\u0636 \u0644\u0648 \u0648\u0635\u0644\u062a 208': 'Pay at 208 hours',
+  '\u0631\u0627\u0628\u0637 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a': 'Data link',
+  '\u0627\u0644\u0645\u0646\u062c\u0632\u0629': 'Done',
+  '\u0627\u0644\u0645\u0647\u0645\u0629 \u0628\u062a\u062a\u0643\u062a\u0628 \u0641\u064a \u0648\u0631\u0642\u0629 \u00ab\u0645\u0647\u0627\u0645\u064a\u00bb \u0641\u064a \u0646\u0641\u0633 \u0627\u0644\u0634\u064a\u062a.': 'The task is written to the \u00ab\u0645\u0647\u0627\u0645\u064a\u00bb sheet in the same spreadsheet.',
+  '\u0645\u0647\u0645\u0629 \u062c\u062f\u064a\u062f\u0629': 'New task',
+  '\u0627\u0644\u0645\u0647\u0627\u0645 \u0627\u0644\u0645\u0646\u062c\u0632\u0629': 'Done tasks',
+  '\u0627\u0644\u0631\u0627\u0628\u0637 (\u0628\u064a\u0646\u062a\u0647\u064a \u0628\u0640 /exec)': 'Link (ends with /exec)',
+  '\u0627\u062d\u0641\u0638 \u0648 \u0627\u0631\u0628\u0637': 'Save and connect',
+  '\u0627\u0645\u0633\u062d \u0627\u0644\u0631\u0627\u0628\u0637 \u0645\u0646 \u0627\u0644\u062c\u0647\u0627\u0632': 'Clear the link from this phone',
+  '\u0644\u0648 \u0645\u0633\u062d\u062a \u0627\u0644\u0631\u0627\u0628\u0637 \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0628\u064a\u0631\u062c\u0639 \u0644\u0644\u0634\u0627\u0634\u0629 \u062f\u064a.': 'If you clear the link the app comes back to this screen.',
+  '\u0628\u062a\u062a\u0643\u062a\u0628 \u0641\u064a \u0648\u0631\u0642\u0629 \u00ab\u0645\u0647\u0627\u0645\u064a\u00bb \u0641\u064a \u0646\u0641\u0633 \u0627\u0644\u0634\u064a\u062a\u060c \u0648\u062a\u0638\u0647\u0631 \u0647\u0646\u0627 \u0639\u0644\u0649 \u0627\u0644\u0637\u0648\u0644.': 'Written to the \u00ab\u0645\u0647\u0627\u0645\u064a\u00bb sheet and shows here right away.',
+  '\u0627\u0644\u0645\u0647\u0645\u0629': 'Task',
+  '\u0627\u0644\u062a\u0627\u0631\u064a\u062e': 'Date',
+  '\u0627\u0644\u0648\u0642\u062a (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)': 'Time (optional)',
+  '\u0625\u0644\u063a\u0627\u0621': 'Cancel',
+  '\u0625\u0636\u0627\u0641\u0629': 'Add',
+  '\u0627\u0644\u062d\u0636\u0648\u0631 \u0648\u0627\u0644\u0627\u0646\u0635\u0631\u0627\u0641': 'Attendance',
+  '\u0633\u064a\u0628 \u0627\u0644\u062e\u0627\u0646\u0629 \u0641\u0627\u0636\u064a\u0629 \u0644\u0648 \u0645\u0634 \u0639\u0627\u064a\u0632 \u062a\u063a\u064a\u0631\u0647\u0627.': 'Leave a field off if you do not want to change it.',
+  '\u0636\u0628\u0644 \u0661\u0660\u0635 \u2190 \u0661\u0635': 'Double 10 AM \u2192 1 AM',
+  '\u0627\u0644\u0648\u0642\u062a \u0627\u0644\u062d\u0627\u0644\u064a': 'Now',
+  '\u0645\u0633\u062c\u0651\u0644': 'Logged',
+  '\u0635': 'AM',
+  '\u0645': 'PM',
+  '\u062d\u0641\u0638': 'Save',
+  '\u0627\u0639\u062a\u0628\u0631\u0647\u0627 \u0627\u062c\u0627\u0632\u0629': 'Mark as vacation'
+};
+var ATTR_AR = {
+  'placeholder': { '\u0627\u0643\u062a\u0628 \u0627\u0644\u0645\u0647\u0645\u0629...': 'Write the task...' },
+  'aria-label': {
+    '\u062a\u062d\u062f\u064a\u062b': 'Refresh',
+    '\u0645\u0647\u0645\u0629 \u062c\u062f\u064a\u062f\u0629': 'New task',
+    '\u0627\u0644\u062d\u0636\u0648\u0631 \u0648\u0627\u0644\u0627\u0646\u0635\u0631\u0627\u0641': 'Attendance',
+    '\u064a\u0648\u0645': 'Day'
+  }
+};
+
+function applyStaticLang(){
+  var skip = /^(SCRIPT|STYLE|TEXTAREA|INPUT)$/;
+  var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+  var n, done = [];
+  while ((n = walk.nextNode())){
+    var par = n.parentNode;
+    if (!par || skip.test(par.nodeName)) continue;
+    if (par.closest && par.closest('#taskList,#daysBody,#doneBody,#missList')) continue;
+    if (n.__ar === undefined) n.__ar = n.nodeValue;
+    done.push(n);
+  }
+  for (var i = 0; i < done.length; i++){
+    var raw = done[i].__ar;
+    var key = raw.trim();
+    var en = STATIC_AR[key];
+    if (en === undefined) continue;
+    if (LANG === 'en'){
+      var lead = raw.match(/^\s*/)[0], trail = raw.match(/\s*$/)[0];
+      done[i].nodeValue = lead + en + trail;
+    } else {
+      done[i].nodeValue = raw;
+    }
+  }
+  var els = document.querySelectorAll('[placeholder],[aria-label]');
+  for (var k = 0; k < els.length; k++){
+    for (var a = 0; a < els[k].attributes.length; a++){
+      var at = els[k].attributes[a];
+      var map = ATTR_AR[at.name];
+      if (!map) continue;
+      var store = '__a_' + at.name;
+      if (els[k][store] === undefined) els[k][store] = at.value;
+      var src = els[k][store];
+      var tr = map[String(src).trim()];
+      if (tr === undefined) continue;
+      els[k].setAttribute(at.name, LANG === 'en' ? tr : src);
+    }
+  }
+  var ttl = document.querySelector('title');
+  if (ttl) ttl.textContent = L('\u0633\u0627\u0639\u0627\u062a\u064a', 'Saati');
+}
+
+function updateToggles(){
+  var sun = '<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4.2"/>';
+  var moon = '<path d="M20 14.6A8.6 8.6 0 1 1 9.4 4a6.9 6.9 0 0 0 10.6 10.6z"/>';
+  var tb = ['themeBtn', 'themeBtn2'];
+  for (var i = 0; i < tb.length; i++){
+    var b = $(tb[i]);
+    if (!b) continue;
+    var svg = b.querySelector('svg');
+    if (svg) svg.innerHTML = THEME === 'light' ? moon : sun;
+    b.setAttribute('aria-label', L('\u0641\u0627\u062a\u062d \u0623\u0648 \u063a\u0627\u0645\u0642', 'Light or dark'));
+  }
+  var lb = ['langBtn', 'langBtn2'];
+  for (var j = 0; j < lb.length; j++){
+    var l2 = $(lb[j]);
+    if (!l2) continue;
+    l2.textContent = LANG === 'en' ? '\u0639' : 'EN';
+    l2.setAttribute('aria-label', L('\u0639\u0631\u0628\u064a \u0623\u0648 \u0625\u0646\u062c\u0644\u064a\u0632\u064a', 'Arabic or English'));
+  }
+}
+
+function setTheme(t){
+  THEME = (t === 'light') ? 'light' : 'dark';
+  try { localStorage.setItem('saati.theme', THEME); } catch (e) {}
+  document.documentElement.setAttribute('data-theme', THEME);
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', THEME === 'light' ? '#F3F4F5' : '#0A0A0B');
+  updateToggles();
+}
+function toggleTheme(){ setTheme(THEME === 'dark' ? 'light' : 'dark'); haptic(8); }
+
+function setLang(l, fromInit){
+  LANG = (l === 'en') ? 'en' : 'ar';
+  try { localStorage.setItem('saati.lang', LANG); } catch (e) {}
+  var d = document.documentElement;
+  d.setAttribute('lang', LANG);
+  d.setAttribute('dir', LANG === 'en' ? 'ltr' : 'rtl');
+  applyStaticLang();
+  updateToggles();
+  lastSig = '';
+  if (lastPayload){ try { paint(lastPayload, false); } catch (e) {} }
+  if ($('shiftSheet') && !$('shiftSheet').classList.contains('hidden')){
+    $('shiftDateLabel').textContent = shiftLabel();
+    applyShiftToggle('in');
+    applyShiftToggle('out');
+  }
+  if (!fromInit){ boot(true); haptic(8); }
+}
+function toggleLang(){ setLang(LANG === 'en' ? 'ar' : 'en'); }
+
+function storeKey(){ return STORE + (LANG === 'en' ? '.en' : ''); }
+function withLang(u){ return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'lang=' + LANG; }
+
 function $(id){ return document.getElementById(id); }
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -696,7 +917,9 @@ function renderDash(p){
     if (offKnown){
       offRow.classList.remove('hidden');
       var mk = (d.offMarked === 0 || d.offMarked) ? Number(d.offMarked) : 0;
-      $('dOff').textContent = String(d.offDays) + ' يوم' + (mk > 0 ? ' (منها ' + mk + ' أجازة)' : '');
+      $('dOff').textContent = LANG === 'en'
+        ? (String(d.offDays) + (Number(d.offDays) === 1 ? ' day' : ' days') + (mk > 0 ? ' (' + mk + ' vacation)' : ''))
+        : (String(d.offDays) + ' يوم' + (mk > 0 ? ' (منها ' + mk + ' أجازة)' : ''));
     } else {
       offRow.classList.add('hidden');
     }
@@ -704,8 +927,8 @@ function renderDash(p){
 
   /* الشيفت */
   var sf = d.shift || {};
-  if ($('sIn')) $('sIn').textContent = sf['in'] || '—';
-  if ($('sOut')) $('sOut').textContent = sf.out || '—';
+  if ($('sIn')) $('sIn').textContent = ampmText(sf['in']) || '—';
+  if ($('sOut')) $('sOut').textContent = ampmText(sf.out) || '—';
   /* أيام محتاجة تسجيل + أيام الاجازة */
   var miss = d.missing || [], vac = d.vacations || [];
   var mCard = $('missCard'), mList = $('missList');
@@ -714,17 +937,17 @@ function renderDash(p){
       mCard.classList.add('hidden');
     } else {
       mCard.classList.remove('hidden');
-      $('missHead').textContent = miss.length ? 'أيام محتاجة تسجيل' : 'أيام مسجلة اجازة';
+      $('missHead').textContent = miss.length ? L('أيام محتاجة تسجيل', 'Days to log') : L('أيام مسجلة اجازة', 'Days marked vacation');
       $('missDot').style.background = miss.length ? '#FBBF24' : 'var(--a1)';
       $('missNote').textContent = miss.length
-        ? 'دوس على اليوم عشان تحطه اجازة. الأيام اللي عليها «اجازة» دوس عليها عشان ترجعها.'
-        : 'دوس على اليوم عشان ترجع الاجازة وتلغى التسجيل.';
+        ? L('دوس على اليوم عشان تحطه اجازة. الأيام اللي عليها «اجازة» دوس عليها عشان ترجعها.', 'Tap a day to mark it a vacation. Tap a day marked «vacation» to bring it back.')
+        : L('دوس على اليوم عشان ترجع الاجازة وتلغى التسجيل.', 'Tap a day to bring the vacation back and undo the log.');
       var mhtml = '';
       for (var mi = 0; mi < miss.length; mi++){
         mhtml += '<button class="dchip miss" data-date="' + miss[mi].date + '" data-label="' + miss[mi].label + '" data-on="1">' + miss[mi].label + '</button>';
       }
       for (var vi = 0; vi < vac.length; vi++){
-        mhtml += '<button class="dchip vac" data-date="' + vac[vi].date + '" data-label="' + vac[vi].label + '" data-on="0">' + vac[vi].label + ' · اجازة</button>';
+        mhtml += '<button class="dchip vac" data-date="' + vac[vi].date + '" data-label="' + vac[vi].label + '" data-on="0">' + vac[vi].label + L(' · اجازة</button>', ' · vacation</button>');
       }
       mList.innerHTML = mhtml;
       var btns = mList.querySelectorAll('.dchip');
@@ -739,23 +962,23 @@ function renderDash(p){
   var sCard = $('shiftCard'), sNd = $('sNudge');
   if ($('vacBtn')){
     var isVac = !!sf.vacation;
-    $('vacBtn').textContent = isVac ? 'شيل الاجازة' : 'أجازة';
+    $('vacBtn').textContent = isVac ? L('شيل الاجازة', 'Remove vacation') : L('أجازة', 'Vacation');
     $('vacBtn').classList.toggle('on', isVac);
   }
   if (sCard && sNd){
     var msg = '';
-    if (sf.nudgeIn) msg = 'لسه مسجلتش حضور النهارده';
-    else if (sf.nudgeOut) msg = 'لسه مسجلتش انصراف شيفت ' + (sf.yesterday || 'امبارح');
+    if (sf.nudgeIn) msg = L('لسه مسجلتش حضور النهارده', "You have not logged today's check-in");
+    else if (sf.nudgeOut) msg = L('لسه مسجلتش انصراف شيفت ', 'No check-out logged for the shift ') + (sf.yesterday || L('امبارح', 'yesterday'));
     sCard.classList.toggle('alert', !!msg);
     if (msg){ sNd.style.display = 'block'; sNd.textContent = msg; }
     else { sNd.style.display = 'none'; }
   }
-  $('planHead').textContent = 'الوصول لـ' + val(pl.target);
+  $('planHead').textContent = L('الوصول لـ', 'Reaching ') + val(pl.target);
   $('pLine').innerHTML = String(val(pl.line)).split('|')
     .map(function(x){ return '<span>' + esc(x) + '</span>'; }).join('');
   $('pSub').textContent = val(pl.sub);
 
-  $('dHours').textContent = val(d.hours) + ' ساعة';
+  $('dHours').textContent = val(d.hours) + L(' ساعة', ' hours');
   $('dRate').textContent = val(d.rate);
   $('dPay').textContent = val(d.pay);
   $('dPayNet').textContent = val(d.payNet);
@@ -763,14 +986,14 @@ function renderDash(p){
   $('dLeft208').textContent = val(d.left208);
   $('dPay300').textContent = val(d.pay300);
   $('dPay208').textContent = val(d.pay208);
-  $('foot').textContent = val(d.month) + ' · آخر تحديث ' + val(p && p.updated);}
+  $('foot').textContent = val(d.month) + L(' · آخر تحديث ', ' · Updated ') + val(p && p.updated);}
 
 function taskHtml(t){
-  var meta = (t.today ? '<span class="now">النهارده</span>' : esc(t.date || '')) +
+  var meta = (t.today ? '<span class="now">' + L('النهارده', 'Today') + '</span>' : esc(t.date || '')) +
              (t.time ? ' · ' + esc(t.time) : '');
-  if (t.done && t.doneDate) meta += ' · خلصت ' + esc(shortDate(t.doneDate));
+  if (t.done && t.doneDate) meta += L(' · خلصت ', ' · done ') + esc(shortDate(t.doneDate));
   return '<div class="task' + (t.done ? ' done' : '') + (t.today ? ' today' : '') + '">' +
-    '<button type="button" class="tick' + (t.done ? ' on' : '') + '" onclick="tickTask(' + (t.row || 0) + ')" aria-label="' + (t.done ? 'شيل علامة الخلاص' : 'علّمها خلصت') + '">' +
+    '<button type="button" class="tick' + (t.done ? ' on' : '') + '" onclick="tickTask(' + (t.row || 0) + ')" aria-label="' + (t.done ? L('شيل علامة الخلاص', 'Mark as not done') : L('علّمها خلصت', 'Mark as done')) + '">' +
       (t.done ? '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>' : '') +
     '</button>' +
     '<div class="txt">' +
@@ -809,7 +1032,7 @@ function tickTask(row){
   renderTasks(lastPayload);
   renderDone(lastPayload);
   haptic(10);
-  toast(want ? 'خلصت ✓' : 'رجعت زي ما كانت');
+  toast(want ? L('خلصت ✓', 'Done ✓') : L('رجعت زي ما كانت', 'Back as it was'));
 
   postAction({ action: 'setTaskDone', row: t.row, task: label, date: t.date, time: t.time, done: want }, function(sent){
     if (!sent){
@@ -817,7 +1040,7 @@ function tickTask(row){
       if (back){ back.done = !want; back.doneDate = want ? '' : back.doneDate; }
       renderTasks(lastPayload);
       renderDone(lastPayload);
-      toast('محتاج نت عشان تتسجل');
+      toast(L('محتاج نت عشان تتسجل', 'Needs internet to save'));
       return;
     }
     var tries = 0;
@@ -828,7 +1051,7 @@ function tickTask(row){
         var now = findTask(row, label);
         if (now && !!now.done === want) return;
         if (tries < 4) { check(); return; }
-        toast('مش قادر أتأكد إنها اتسجلت — افتح ورقة «مهامي» وشوف');
+        toast(L('مش قادر أتأكد إنها اتسجلت — افتح ورقة «مهامي» وشوف', 'Could not confirm it saved — open the «مهامي» sheet and check'));
       }, 1100 * tries);
     })();
   });
@@ -855,9 +1078,9 @@ function renderDone(p){
     return t.done && t.doneDate && String(t.doneDate).slice(0, 7) === pre;
   });
   list.sort(function(a, b){ return a.doneDate < b.doneDate ? 1 : (a.doneDate > b.doneDate ? -1 : 0); });
-  $('doneCount').textContent = list.length ? list.length + ' مهمة' : 'فاضي';
+  $('doneCount').textContent = list.length ? cnt(list.length, 'مهمة', 'task', 'tasks') : L('فاضي', 'Empty');
   if (!list.length){
-    body.innerHTML = '<div class="empty">مفيش مهام خلصتها الشهر ده لسه.<br>علّم على أي مهمة في شاشة المهام.</div>';
+    body.innerHTML = '<div class="empty">' + L('مفيش مهام خلصتها الشهر ده لسه.<br>علّم على أي مهمة في شاشة المهام.', 'No tasks finished this month yet.<br>Tick a task on the Tasks screen.') + '</div>';
     return;
   }
   var html = '';
@@ -879,7 +1102,7 @@ function renderTasks(p){
   lastTasks = list;
   var q = queueLoad();
   var total = list.length + q.length;
-  $('taskCount').textContent = total ? total + ' مهمة' : 'فاضي';
+  $('taskCount').textContent = total ? cnt(total, 'مهمة', 'task', 'tasks') : L('فاضي', 'Empty');
 
   var html = '';
   for (var k = 0; k < q.length; k++){
@@ -887,12 +1110,12 @@ function renderTasks(p){
       '<div class="tick"></div>' +
       '<div class="txt"><div class="t">' + esc(q[k].task) + '</div>' +
       '<div class="m">' + esc(q[k].date || '') + (q[k].time ? ' · ' + esc(q[k].time) : '') + '</div>' +
-      '<div class="chip wait">لسه بتتسجل…</div></div></div>';
+      '<div class="chip wait">' + L('لسه بتتسجل…', 'Saving…') + '</div></div></div>';
   }
   for (var i = 0; i < list.length; i++) html += taskHtml(list[i]);
 
   if (!html){
-    $('taskList').innerHTML = '<div class="empty">مفيش مهام لسه.<br>اضغط «مهمة جديدة» تحت.</div>';
+    $('taskList').innerHTML = '<div class="empty">' + L('مفيش مهام لسه.<br>اضغط «مهمة جديدة» تحت.', 'No tasks yet.<br>Tap «New task» below.') + '</div>';
     return;
   }
   $('taskList').innerHTML = html;
@@ -1007,14 +1230,14 @@ function flushQueue(){
           queueDrop(it.uid);
           sending = false;
           haptic(12);
-          toast('اتضافت المهمة');
+          toast(L('اتضافت المهمة', 'Task added'));
           if (lastPayload) renderTasks(lastPayload);
           flushQueue();
         } else if (tries < 4){
           check();
         } else {
           sending = false;
-          toast('محفوظة على الموبايل، هتتبعت لوحدها لما النت يرجع');
+          toast(L('محفوظة على الموبايل، هتتبعت لوحدها لما النت يرجع', 'Saved on the phone, it will send itself when the internet is back'));
           if (lastPayload) renderTasks(lastPayload);
         }
       }, 1200 * tries);
@@ -1027,7 +1250,7 @@ function addTask(){
   var note = $('tNote');
   if (!txt){
     note.style.display = 'block';
-    note.textContent = 'اكتب المهمة الأول.';
+    note.textContent = L('اكتب المهمة الأول.', 'Write the task first.');
     haptic(18);
     return;
   }
@@ -1041,14 +1264,14 @@ function addTask(){
   queueAdd(it);
   closeTaskSheet();
   if (lastPayload) renderTasks(lastPayload);
-  toast('بيتسجل...');
+  toast(L('بيتسجل...', 'Saving...'));
   haptic(10);
   setTimeout(flushQueue, 150);
 }
 
 /* ================= الحضور والانصراف ================= */
 var WITEM = 44;
-var shiftTarget = { date: '', inOn: false, outOn: false, origIn: '', origOut: '', inP: 'م', outP: 'ص' };
+var shiftTarget = { date: '', inOn: false, outOn: false, origIn: '', origOut: '', inP: 'م', outP: 'ص', useY: false };
 
 function hhmm(d){ return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
 
@@ -1129,9 +1352,14 @@ function curParts(kind){
   return { h: wheelVal(hEl) + 1, m: wheelVal(mEl) };
 }
 function curP(kind){ return kind === 'in' ? shiftTarget.inP : shiftTarget.outP; }
-function curText(kind){
+function curTextRaw(kind){
   var t = curParts(kind);
   return t.h + ':' + pad2(t.m) + curP(kind);
+}
+function curText(kind){
+  var t = curParts(kind);
+  var pp = curP(kind);
+  return t.h + ':' + pad2(t.m) + (LANG === 'en' ? (pp === 'ص' ? ' AM' : ' PM') : pp);
 }
 function paintPeriod(kind){
   var p = curP(kind);
@@ -1164,7 +1392,7 @@ function applyShiftToggle(kind){
   var sw = $(kind === 'in' ? 'swIn' : 'swOut');
   if (sw){
     sw.classList.toggle('on', on);
-    sw.textContent = on ? 'مفعّل' : 'متوقف';
+    sw.textContent = on ? L('مفعّل', 'On') : L('متوقف', 'Off');
   }
   var w = $(kind === 'in' ? 'wrapIn' : 'wrapOut');
   if (w) w.classList.toggle('off', !on);
@@ -1188,11 +1416,16 @@ function refreshWarns(){
     var cp = curParts(kind);
     if (on && orig && !sameAs(kind, orig, cp.h, cp.m, curP(kind))){
       el.style.display = 'block';
-      el.textContent = 'هيتبدّل من ' + orig + ' لـ ' + curText(kind);
+      el.textContent = L('هيتبدّل من ', 'Replacing ') + ampmText(orig) + L(' لـ ', ' with ') + curText(kind);
     } else {
       el.style.display = 'none';
     }
   });
+}
+
+function shiftLabel(){
+  return L('شيفت ', 'Shift ') + shiftTarget.date +
+         (shiftTarget.useY ? L(' · امبارح', ' · yesterday') : L(' · النهارده', ' · today'));
 }
 
 function openShiftSheet(){
@@ -1206,9 +1439,10 @@ function openShiftSheet(){
   var nowT = t12(hhmm(now)) + nowP;   /* العجلة 12 ساعة + ص/م */
 
   shiftTarget.date = date;
+  shiftTarget.useY = useY;
   shiftTarget.origIn = inVal;
   shiftTarget.origOut = outVal;
-  $('shiftDateLabel').textContent = 'شيفت ' + date + (useY ? ' · امبارح' : ' · النهارده');
+  $('shiftDateLabel').textContent = shiftLabel();
 
   var inOn, outOn;
   if (!inVal && !outVal){ inOn = true; outOn = false; }
@@ -1254,7 +1488,7 @@ function saveShift(){
     if (!sameAs('in', shiftTarget.origIn, ip.h, ip.m, shiftTarget.inP)){
       body['in'] = to24(ip.h + ':' + pad2(ip.m), shiftTarget.inP);
       body.inP = shiftTarget.inP;
-      want.in = curText('in');
+      want.in = curTextRaw('in');
     }
   }
   if (shiftTarget.outOn){
@@ -1262,27 +1496,27 @@ function saveShift(){
     if (!sameAs('out', shiftTarget.origOut, op.h, op.m, shiftTarget.outP)){
       body.out = to24(op.h + ':' + pad2(op.m), shiftTarget.outP);
       body.outP = shiftTarget.outP;
-      want.out = curText('out');
+      want.out = curTextRaw('out');
     }
   }
 
   if (!want.in && !want.out){
-    toast('مفيش تغيير');
+    toast(L('مفيش تغيير', 'Nothing changed'));
     haptic(18);
     return;
   }
 
   closeShiftSheet();
-  toast('بيسجل...');
+  toast(L('بيسجل...', 'Saving...'));
   haptic(10);
 
   var btn = $('shiftBtn');
-  if (btn) btn.textContent = 'بيسجل...';
+  if (btn) btn.textContent = L('بيسجل...', 'Saving...');
 
   postAction(body, function(sent){
     if (!sent){
-      if (btn) btn.textContent = 'تسجيل الحضور والانصراف';
-      toast('محتاج نت عشان يتسجل الوقت');
+      if (btn) btn.textContent = L('تسجيل الحضور والانصراف', 'Log attendance');
+      toast(L('محتاج نت عشان يتسجل الوقت', 'Needs internet to save the time'));
       return;
     }
     var tries = 0;
@@ -1293,14 +1527,18 @@ function saveShift(){
         var okIn = !want.in || sameText('in', shiftCurrent('in'), want.in);
         var okOut = !want.out || sameText('out', shiftCurrent('out'), want.out);
         if (okIn && okOut){
-          if (btn) btn.textContent = 'تسجيل الحضور والانصراف';
+          if (btn) btn.textContent = L('تسجيل الحضور والانصراف', 'Log attendance');
           haptic(12);
-          toast(want.in && want.out ? 'اتسجل الحضور والانصراف' : (want.in ? 'اتسجل الحضور ' + want.in : 'اتسجل الانصراف ' + want.out));
+          toast(want.in && want.out
+            ? L('اتسجل الحضور والانصراف', 'Check-in and check-out saved')
+            : (want.in
+                ? L('اتسجل الحضور ', 'Checked in ') + ampmText(want.in)
+                : L('اتسجل الانصراف ', 'Checked out ') + ampmText(want.out)));
         } else if (tries < 4){
           check();
         } else {
-          if (btn) btn.textContent = 'تسجيل الحضور والانصراف';
-          toast('مش قادر أتأكد إنه اتسجل — افتح الشيت وشوف');
+          if (btn) btn.textContent = L('تسجيل الحضور والانصراف', 'Log attendance');
+          toast(L('مش قادر أتأكد إنه اتسجل — افتح الشيت وشوف', 'Could not confirm it saved — open the sheet and check'));
         }
       }, 1100 * tries);
     })();
@@ -1327,15 +1565,15 @@ function toggleTodayVacation(){
   var want = !s.vacation;
   if (s['in'] || s.out){
     if (want){
-      toast('النهارده فيه تسجيل — امسحه الأول لو اليوم اجازة');
+      toast(L('النهارده فيه تسجيل — امسحه الأول لو اليوم اجازة', 'Today already has a log — clear it first if it is a vacation'));
       haptic(20);
       return;
     }
   }
   haptic(10);
-  toast(want ? 'بيسجل اجازة...' : 'بيشيل الاجازة...');
+  toast(want ? L('بيسجل اجازة...', 'Marking vacation...') : L('بيشيل الاجازة...', 'Removing vacation...'));
   postAction({ action: 'setVacation', date: date, on: want, force: false }, function(sent){
-    if (!sent){ toast('محتاج نت عشان يتسجل'); return; }
+    if (!sent){ toast(L('محتاج نت عشان يتسجل', 'Needs internet to save')); return; }
     var tries = 0;
     (function check(){
       tries++;
@@ -1345,11 +1583,11 @@ function toggleTodayVacation(){
         var v = !!(d2.shift && d2.shift.vacation);
         if (v === want){
           haptic(12);
-          toast(want ? 'النهارده اجازة' : 'اتشالت الاجازة');
+          toast(want ? L('النهارده اجازة', 'Today is a vacation') : L('اتشالت الاجازة', 'Vacation removed'));
         } else if (tries < 4){
           check();
         } else {
-          toast('مش قادر أسجلها — يمكن فيه تسجيل شغل في اليوم ده');
+          toast(L('مش قادر أسجلها — يمكن فيه تسجيل شغل في اليوم ده', 'Could not save it — this day may already have a work log'));
         }
       }, 1100 * tries);
     })();
@@ -1367,29 +1605,34 @@ function renderDays(p){
   lastArchive = arc;
   var body = $('daysBody');
   if (!body) return;
-  $('daysCount').textContent = list.length ? list.length + ' يوم' : 'فاضي';
+  $('daysCount').textContent = list.length ? cnt(list.length, 'يوم', 'day', 'days') : L('فاضي', 'Empty');
 
   var html = '';
   if (arc){
     html += '<div class="plan" style="border-color:rgba(52,211,153,.35); margin-bottom:14px">' +
-      '<div class="eyebrow"><span class="dot"></span>سجل ' + esc(arc.month) + ' جاهز كـ PDF</div>' +
-      '<div class="note">متاح لحد ' + esc(shortDate(arc.until)) + '، وبعد كده بيتشال من الصفحة.</div>' +
-      '<button class="primary wide" style="margin-top:10px" onclick="downloadArchive()">نزّل PDF</button>' +
+      '<div class="eyebrow"><span class="dot"></span>' + L('سجل ', 'Log for ') + esc(arc.month) + L(' جاهز كـ PDF', ' is ready as a PDF') + '</div>' +
+      '<div class="note">' + L('متاح لحد ', 'Available until ') + esc(shortDate(arc.until)) + L('، وبعد كده بيتشال من الصفحة.', ', then it is removed from this page.') + '</div>' +
+      '<button class="primary wide" style="margin-top:10px" onclick="downloadArchive()">' + L('نزّل PDF', 'Download PDF') + '</button>' +
     '</div>';
   }
+  html += '<div class="plan" style="margin-bottom:14px">' +
+    '<div class="eyebrow"><span class="dot"></span>' + L('ملف الشهر', 'Month file') + '</div>' +
+    '<div class="note">' + L('تقدر تنزّل ملف PDF بأيام الشهر اللي اتسجلت لحد دلوقتي، في أي وقت.', 'Download a PDF of the days logged so far this month, any time you want.') + '</div>' +
+    '<button class="ghost wide" style="margin-top:10px" onclick="downloadMonth()">' + L('نزّل ملف الشهر ده', 'Download this month file') + '</button>' +
+  '</div>';
 
   if (!list.length){
-    body.innerHTML = html + '<div class="empty">مفيش أيام مسجلة الشهر ده لسه.</div>';
+    body.innerHTML = html + '<div class="empty">' + L('مفيش أيام مسجلة الشهر ده لسه.', 'No days logged this month yet.') + '</div>';
     return;
   }
 
   for (var i = 0; i < list.length; i++){
     var d = list[i];
-    var right = d.vac ? 'اجازة' : ((d['in'] || '—') + '  ←  ' + (d.out || '—'));
+    var right = d.vac ? L('اجازة', 'Vacation') : ((ampmText(d['in']) || '—') + '  ←  ' + (ampmText(d.out) || '—'));
     html += '<div class="dayrow' + (d.vac ? ' vac' : '') + '">' +
       '<div class="dl">' + esc(d.label) + '</div>' +
       '<div class="dt">' + esc(right) + '</div>' +
-      '<div class="dh">' + (d.hours === '' || d.hours == null ? '' : esc(d.hours) + ' س') + '</div>' +
+      '<div class="dh">' + (d.hours === '' || d.hours == null ? '' : esc(d.hours) + L(' س', 'h')) + '</div>' +
     '</div>';
   }
   body.innerHTML = html;
@@ -1397,19 +1640,19 @@ function renderDays(p){
 
 var lastArchive = null;
 
-/* بينزّل سجل الشهر اللي فات كـ PDF — السيرفر بيبنيه وقت الطلب */
-function downloadArchive(){
-  var arc = lastArchive;
-  if (!arc) return;
+/* بينزّل ملف شهر كـ PDF — السيرفر بيبنيه وقت الطلب، مش بيتخزن في Drive */
+function pdfFor(month){
+  var name = String(month || '');
+  if (!name){ toast(L('مفيش بيانات', 'No data yet')); return; }
   var url = apiUrl();
-  if (!url || url.indexOf('http') !== 0){ toast('مش مربوط بالبيانات'); return; }
+  if (!url || url.indexOf('http') !== 0){ toast(L('مش مربوط بالبيانات', 'Not connected to the data')); return; }
 
-  toast('بجهّز الـ PDF...');
+  toast(L('بجهّز الـ PDF...', 'Preparing the PDF...'));
   haptic(8);
 
-  jsonp(url + '?action=monthPdf&month=' + encodeURIComponent(arc.month), function(ok, d){
+  jsonp(withLang(url + '?action=monthPdf&month=' + encodeURIComponent(name)), function(ok, d){
     if (!ok || !d || d.ok !== true || !d.b64){
-      toast((d && d.error) ? d.error : 'مش قادر أطلع الـ PDF');
+      toast((d && d.error) ? d.error : L('مش قادر أطلع الـ PDF', 'Could not build the PDF'));
       return;
     }
     try {
@@ -1417,20 +1660,34 @@ function downloadArchive(){
       var bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       var blob = new Blob([bytes], { type: 'application/pdf' });
-      var name = d.filename || ('سجل-' + String(arc.month).replace('/', '-') + '.pdf');
+      var fallback = L('سجل-', 'saati-log-') + name.replace('/', '-') + '.pdf';
+      var fname = d.filename || fallback;
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = name;
+      a.download = fname;
       a.rel = 'noopener';
       document.body.appendChild(a);
       a.click();
       setTimeout(function(){ try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 5000);
-      window.__saatiPdf = { bytes: bytes.length, name: name };
-      toast('نزل الـ PDF');
+      window.__saatiPdf = { bytes: bytes.length, name: fname };
+      toast(L('نزل الـ PDF', 'PDF downloaded'));
     } catch (e) {
-      toast('مش قادر أطلع الـ PDF');
+      toast(L('مش قادر أطلع الـ PDF', 'Could not build the PDF'));
     }
   });
+}
+
+/* سجل الشهر اللي فات (بيظهر أول أيام الشهر بس) */
+function downloadArchive(){
+  if (!lastArchive) return;
+  pdfFor(lastArchive.month);
+}
+
+/* زرار «نزّل ملف الشهر ده» — نفس الملف بس للشهر اللي شغال عليه دلوقتي */
+function downloadMonth(){
+  var mm = (lastPayload && lastPayload.data && lastPayload.data.month) || '';
+  if (!mm){ toast(L('مفيش بيانات', 'No data yet')); return; }
+  pdfFor(String(mm));
 }
 
 /* ================= إعدادات سريعة للشيفت ================= */
@@ -1441,7 +1698,7 @@ function presetShift(kind){
     var n = $('doubleNote');
     if (n){
       n.style.display = 'block';
-      n.textContent = 'الضبل: ١٠ الصبح لـ ١ الصبح = ١٥ ساعة.';
+      n.textContent = L('الضبل: ١٠ الصبح لـ ١ الصبح = ١٥ ساعة.', 'Double: 10 AM to 1 AM = 15 hours.');
     }
   } else {
     var d = new Date();
@@ -1463,9 +1720,9 @@ function openDaySheet(date, label, on){
   dayTarget.on = !!on;
   $('dayTitle').textContent = label;
   $('dayHint').textContent = on
-    ? 'مفيش حضور ولا انصراف مسجلين في اليوم ده. تحبه يبقى اجازة؟'
-    : 'اليوم ده مسجل «اجازه». تحب ترجع الاجازة؟';
-  $('dayBtn').textContent = on ? 'اعتبرها اجازة' : 'شيل الاجازة';
+    ? L('مفيش حضور ولا انصراف مسجلين في اليوم ده. تحبه يبقى اجازة؟', 'No check-in or check-out on this day. Mark it a vacation?')
+    : L('اليوم ده مسجل «اجازه». تحب ترجع الاجازة؟', 'This day is marked a vacation. Bring it back?');
+  $('dayBtn').textContent = on ? L('اعتبرها اجازة', 'Mark as vacation') : L('شيل الاجازة', 'Remove vacation');
   $('dayNote').style.display = 'none';
   var w = $('daySheet');
   w.classList.remove('hidden');
@@ -1486,10 +1743,10 @@ function closeDaySheet(){
 function applyDay(){
   var want = dayTarget.on;
   closeDaySheet();
-  toast('بيسجل...');
+  toast(L('بيسجل...', 'Saving...'));
   haptic(10);
   postAction({ action: 'setVacation', date: dayTarget.date, on: want, force: false }, function(sent){
-    if (!sent){ toast('محتاج نت عشان يتسجل'); return; }
+    if (!sent){ toast(L('محتاج نت عشان يتسجل', 'Needs internet to save')); return; }
     var tries = 0;
     (function check(){
       tries++;
@@ -1501,11 +1758,11 @@ function applyDay(){
         for (var i = 0; i < vlist.length; i++) if (vlist[i].date === dayTarget.date) found = true;
         if (found === want){
           haptic(12);
-          toast(want ? 'اتسجلت اجازة ' + dayTarget.label : 'اتشالت اجازة ' + dayTarget.label);
+          toast(want ? L('اتسجلت اجازة ', 'Marked vacation ') + dayTarget.label : L('اتشالت اجازة ', 'Vacation removed ') + dayTarget.label);
         } else if (tries < 4){
           check();
         } else {
-          toast('مش قادر أتأكد إنه اتسجل — افتح الشيت وشوف');
+          toast(L('مش قادر أتأكد إنه اتسجل — افتح الشيت وشوف', 'Could not confirm it saved — open the sheet and check'));
         }
       }, 1100 * tries);
     })();
@@ -1513,11 +1770,11 @@ function applyDay(){
 }
 
 function cacheSave(p){
-  try { localStorage.setItem(STORE, JSON.stringify({ at: Date.now(), payload: p })); } catch (e) {}
+  try { localStorage.setItem(storeKey(), JSON.stringify({ at: Date.now(), payload: p })); } catch (e) {}
 }
 function cacheLoad(){
   try {
-    var raw = localStorage.getItem(STORE);
+    var raw = localStorage.getItem(storeKey());
     if (!raw) return null;
     var o = JSON.parse(raw);
     return (o && o.payload) ? o.payload : null;
@@ -1527,13 +1784,13 @@ function cacheLoad(){
 var lastSig = '';
 
 function stampText(p, offline){
-  return 'آخر تحديث ' + val(p.updated) + (offline ? ' · نسخة محفوظة على الموبايل' : '');
+  return L('آخر تحديث ', 'Updated ') + val(p.updated) + (offline ? L(' · نسخة محفوظة على الموبايل', ' · saved copy on your phone') : '');
 }
 
 function paint(p, offline){
   if (!p || p.ok === false){
-    $('pSub').textContent = (p && p.error) ? p.error : 'البيانات رجعت فاضية.';
-    $('stamp').textContent = 'مفيش بيانات';
+    $('pSub').textContent = (p && p.error) ? p.error : L('البيانات رجعت فاضية.', 'The data came back empty.');
+    $('stamp').textContent = L('مفيش بيانات', 'No data');
     return;
   }
 
@@ -1590,8 +1847,8 @@ function openSetup(){
   var msg = $('setupMsg');
   if (msg){
     msg.textContent = cur
-      ? 'الرابط محفوظ على الموبايل ده بس. تقدر تغيّره أو تمسحه من هنا في أي وقت.'
-      : 'الصق رابط الـ Web app بتاع الشيت مرة واحدة. الرابط بيتحفظ على الموبايل ده بس، ومش بيترفع على أي مكان.';
+      ? L('الرابط محفوظ على الموبايل ده بس. تقدر تغيّره أو تمسحه من هنا في أي وقت.', 'The link is saved on this phone only. You can change or clear it here any time.')
+      : L('الصق رابط الـ Web app بتاع الشيت مرة واحدة. الرابط بيتحفظ على الموبايل ده بس، ومش بيترفع على أي مكان.', 'Paste the sheet Web app link once. It is saved on this phone only and is never uploaded anywhere.');
   }
   var clr = $('apiClear');
   if (clr) clr.style.display = cur ? 'block' : 'none';
@@ -1601,26 +1858,26 @@ function openSetup(){
 function saveApiUrl(){
   var v = String(($('apiInput') && $('apiInput').value) || '').trim();
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(v)){
-    showSetupErr('الرابط لازم يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec');
+    showSetupErr(L('الرابط لازم يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec', 'The link must start with https://script.google.com/macros/s/ and end with /exec'));
     haptic(18);
     return;
   }
   showSetupErr('');
-  toast('بجرّب الرابط...');
+  toast(L('بجرّب الرابط...', 'Testing the link...'));
   haptic(8);
   jsonp(v, function(ok, d){
     if (!ok || !d || d.ok !== true){
-      showSetupErr('الرابط مش راجع بيانات. جرّبه في المتصفح، واتأكد إن Deploy متظبط على Anyone.');
+      showSetupErr(L('الرابط مش راجع بيانات. جرّبه في المتصفح، واتأكد إن Deploy متظبط على Anyone.', 'The link is not returning data. Try it in a browser and make sure Deploy is set to Anyone.'));
       return;
     }
     setApiUrl(v);
     if (apiUrl() !== v){
-      showSetupErr('المتصفح مش بيسمح بتخزين الرابط على الجهاز ده. جرّب من غير وضع التصفح المتخفي.');
+      showSetupErr(L('المتصفح مش بيسمح بتخزين الرابط على الجهاز ده. جرّب من غير وضع التصفح المتخفي.', 'The browser will not let the app store the link on this device. Try without private browsing.'));
       return;
     }
     var clr = $('apiClear');
     if (clr) clr.style.display = 'block';
-    toast('اتحفظ ✓');
+    toast(L('اتحفظ ✓', 'Saved ✓'));
     show('s-main');
     boot(true);
   });
@@ -1628,13 +1885,13 @@ function saveApiUrl(){
 
 function clearApiUrl(){
   try { localStorage.removeItem(URL_KEY); } catch (e) {}
-  try { localStorage.removeItem(STORE); } catch (e) {}
+  try { localStorage.removeItem(STORE); localStorage.removeItem(STORE + '.en'); } catch (e) {}
   var inp = $('apiInput');
   if (inp) inp.value = '';
   var clr = $('apiClear');
   if (clr) clr.style.display = 'none';
   lastPayload = null;
-  toast('اتمسح من الجهاز');
+  toast(L('اتمسح من الجهاز', 'Removed from this phone'));
   haptic(12);
   openSetup();
 }
@@ -1665,12 +1922,12 @@ function boot(force){
     return;
   }
 
-  var btn = document.querySelector('#s-main .iconbtn');
+  var btn = $('refreshBtn');
   var cached0 = cacheLoad();
   if (cached0) { try { paint(cached0, false); } catch (e) {} }   /* فوري من غير نت */
   else document.body.classList.add('loading');
   if (btn) btn.classList.add('spin');
-  if (force) { $('stamp').textContent = 'بيحمّل...'; haptic(10); }
+  if (force) { $('stamp').textContent = L('بيحمّل...', 'Loading...'); haptic(10); }
 
   var finished = false, timer = null, ctl = null;
   function stopSpin(){
@@ -1687,21 +1944,21 @@ function boot(force){
     if (last){ paint(last, true); return; }
     /* مفيش بيانات ومفيش نسخة محفوظة على الجهاز: نرجّعه لشاشة الرابط بدل شاشة فاضية */
     openSetup();
-    showSetupErr((p && p.error) ? p.error : 'مش قادر أوصل للبيانات. اتأكد إن النت شغال وإن الرابط صح.');
+    showSetupErr((p && p.error) ? p.error : L('مش قادر أوصل للبيانات. اتأكد إن النت شغال وإن الرابط صح.', 'Cannot reach the data. Check the internet and the link.'));
   }
 
   if (window.fetch){
     try {
       ctl = ('AbortController' in window) ? new AbortController() : null;
       timer = setTimeout(function(){ if (ctl) ctl.abort(); }, 12000);
-      fetch(url, ctl ? { signal: ctl.signal, cache: 'no-store' } : { cache: 'no-store' })
+      fetch(withLang(url), ctl ? { signal: ctl.signal, cache: 'no-store' } : { cache: 'no-store' })
         .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .then(function(p){ after(true, p); })
-        .catch(function(){ jsonp(url, function(ok, p){ after(ok, p); }); });
+        .catch(function(){ jsonp(withLang(url), function(ok, p){ after(ok, p); }); });
       return;
     } catch (e) {}
   }
-  jsonp(url, function(ok, p){ after(ok, p); });
+  jsonp(withLang(url), function(ok, p){ after(ok, p); });
 }
 
 /* العجل بيتعمل أول مرة يتفتح فيها شيت الحضور، مش مع فتح التطبيق */
@@ -1714,6 +1971,10 @@ function buildWheelsOnce(){
   buildWheelCol($('wOutM'), 0, 59, true);
 }
 var wheelsBuilt = false;
+
+applyStaticLang();
+updateToggles();
+if (LANG !== 'ar') setLang(LANG, true);
 
 if (location.hash === '#s-tasks') show('s-tasks', { noPush: true, instant: true });
 else if (location.hash === '#s-done') show('s-done', { noPush: true, instant: true });

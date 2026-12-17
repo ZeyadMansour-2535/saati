@@ -34,6 +34,9 @@ var MAX_DOUBLE = 15;
 /** لو مفيش قبض في الشهر، سعر الساعة الافتراضي (3200 على 26 يوم على 8 ساعات) */
 var RATE_FALLBACK = 3200 / 26 / 8;
 
+/* اللغة المطلوبة للطلب الحالي (بتتظبط في doGet) */
+var EN_ = false;
+
 var TASKS_SHEET = 'مهامي';
 var TASKS_HEADER = ['التاريخ', 'الوقت', 'المهمة', 'خلصت؟', 'تنبيه اتبعت', 'تاريخ الخلاص'];
 
@@ -68,8 +71,10 @@ function doGet(e) {
   var out;
   try {
     var action = (e && e.parameter) ? String(e.parameter.action || '') : '';
-    if (action === 'monthPdf') out = monthPdf_(e.parameter.month);
-    else out = buildPayload_();
+    var lang = (e && e.parameter && String(e.parameter.lang || '') === 'en') ? 'en' : 'ar';
+    EN_ = (lang === 'en');
+    if (action === 'monthPdf') out = monthPdf_(e.parameter.month, lang);
+    else out = buildPayload_(lang);
   } catch (err) {
     out = { ok: false, error: 'حصلت مشكلة في السيرفر: ' + (err && err.message ? err.message : String(err)) };
   }
@@ -86,7 +91,8 @@ function doGet(e) {
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
 
-function buildPayload_() {
+function buildPayload_(lang) {
+  var en = (lang === 'en');
   var dash = getDashboard();
   var tasks = readTasks_();
   return {
@@ -95,6 +101,7 @@ function buildPayload_() {
     updated: dash.updated || '',
     data: dash.data || {},
     plan: dash.plan || {},
+    lang: en ? 'en' : 'ar',
     tasks: tasks,
     archive: archiveInfo_()
   };
@@ -146,7 +153,9 @@ function archiveInfo_(now) {
  * بيتعمل وقت الطلب نفسه، مش بيتخزن في Drive، ومش بيلمس ورقة الشهر خالص.
  * مسموح بس لشهور خلصت (أي شهر قبل شهر النهارده).
  */
-function monthPdf_(monthName) {
+function monthPdf_(monthName, lang) {
+  var en = (lang === 'en');
+  var vacWord = en ? 'Vacation' : 'اجازة';
   var name = String(monthName || '').trim();
   if (!/^\d{1,2}\/\d{4}$/.test(name)) return { ok: false, error: 'شهر غلط' };
 
@@ -155,7 +164,8 @@ function monthPdf_(monthName) {
 
   var now = new Date();
   var curName = (now.getMonth() + 1) + '/' + now.getFullYear();
-  if (name === curName) return { ok: false, error: 'الشهر ده لسه مخلصش' };
+  /* الشهر الحالي مسموح: بيطلع الملف بأيام الشهر اللي اتسجلت لحد دلوقتي */
+  var isCurrent = (name === curName);
 
   var sh = ss_().getSheetByName(name);
   if (!sh) return { ok: false, error: 'مفيش ورقة للشهر ده' };
@@ -185,8 +195,8 @@ function monthPdf_(monthName) {
 
     rows += '<tr' + (isVac ? ' class="vac"' : '') + '>' +
       '<td class="d">' + day + '</td>' +
-      '<td>' + (isVac ? 'اجازة' : escHtml_(b)) + '</td>' +
-      '<td>' + (isVac ? 'اجازة' : escHtml_(c)) + '</td>' +
+      '<td>' + (isVac ? vacWord : escHtml_(b)) + '</td>' +
+      '<td>' + (isVac ? vacWord : escHtml_(c)) + '</td>' +
       '<td class="h">' + (h === null ? '' : hours_(h)) + '</td>' +
     '</tr>';
   }
@@ -196,8 +206,10 @@ function monthPdf_(monthName) {
   try { if (cells.pay) payCell = num_(sh.getRange(cells.pay).getValue()); } catch (e4) {}
   if (totalCell !== null) total = totalCell;
 
-  var title = 'سجل شهر ' + arabicNum_(info.m) + '/' + info.y;
-  var html = '<html dir="rtl"><head><meta charset="utf-8"><style>' +
+  var title = en
+    ? ('Month log ' + info.m + '/' + info.y + (isCurrent ? ' (so far)' : ''))
+    : ('سجل شهر ' + arabicNum_(info.m) + '/' + info.y + (isCurrent ? ' (لحد النهارده)' : ''));
+  var html = '<html dir="' + (en ? 'ltr' : 'rtl') + '"><head><meta charset="utf-8"><style>' +
     'body{font-family:Arial,"Helvetica Neue",sans-serif;padding:18px;color:#111}' +
     'h1{font-size:19px;margin:0 0 2px}' +
     '.sub{color:#555;font-size:12px;margin-bottom:12px}' +
@@ -210,11 +222,15 @@ function monthPdf_(monthName) {
     '.sum b{font-size:15px}' +
     '</style></head><body>' +
     '<h1>' + title + '</h1>' +
-    '<div class="sub">أيام الشغل: ' + workedDays + ' · أيام أجازة: ' + vacDays + '</div>' +
-    '<table><thead><tr><th>اليوم</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr></thead>' +
+    '<div class="sub">' + (en
+      ? ('Worked days: ' + workedDays + ' · Vacation days: ' + vacDays)
+      : ('أيام الشغل: ' + workedDays + ' · أيام أجازة: ' + vacDays)) + '</div>' +
+    '<table><thead><tr>' + (en
+      ? '<th>Day</th><th>In</th><th>Out</th><th>Hours</th>'
+      : '<th>اليوم</th><th>حضور</th><th>انصراف</th><th>ساعات</th>') + '</tr></thead>' +
     '<tbody>' + rows + '</tbody></table>' +
-    '<div class="sum">إجمالي الساعات: <b>' + hours_(total) + '</b>' +
-    (payCell !== null ? ' · القبض: <b>' + money_(payCell) + '</b>' : '') +
+    '<div class="sum">' + (en ? 'Total hours: ' : 'إجمالي الساعات: ') + '<b>' + hours_(total) + '</b>' +
+    (payCell !== null ? (en ? ' · Pay: ' : ' · القبض: ') + '<b>' + money_(payCell) + '</b>' : '') +
     '</div></body></html>';
 
   var blob;
@@ -228,7 +244,7 @@ function monthPdf_(monthName) {
   return {
     ok: true,
     month: name,
-    filename: 'سجل-' + name.replace('/', '-') + '.pdf',
+    filename: (en ? 'saati-log-' : 'سجل-') + name.replace('/', '-') + '.pdf',
     bytes: blob.getBytes().length,
     b64: Utilities.base64Encode(blob.getBytes())
   };
@@ -874,7 +890,7 @@ function getDashboard() {
       days: (function () { try { return monthDaysState_(sh).log; } catch (e) { return []; } })(),
       vacations: (function () { try { return monthDaysState_(sh).vacation; } catch (e) { return []; } })()
     },
-    plan: buildPlan_(total, rate, monthName)
+    plan: buildPlan_(total, rate, monthName, EN_)
   };
 }
 
@@ -926,7 +942,7 @@ function dateKeyFromCell_(v) {
   return yy + '-' + pad2_(mm) + '-' + pad2_(dd);
 }
 
-function buildPlan_(total, rate, monthName) {
+function buildPlan_(total, rate, monthName, en) {
   var out = { target: whole_(TARGET), hoursLeft: '-', daysLeft: '-', line: '-', sub: '', mode: '' };
   if (total === null) return out;
 
@@ -954,15 +970,23 @@ function buildPlan_(total, rate, monthName) {
   if (hoursLeft <= 0) {
     out.mode = 'reached';
     out.hoursLeft = '0';
-    out.line = 'وصلت لهدف ' + whole_(TARGET) + '|خلاص كده';
-    out.sub = 'قبضك لحد دلوقتي ' + money_(total * rate) + ' جنيه.';
+    out.line = en
+      ? ('Reached the ' + whole_(TARGET) + ' target|That is it')
+      : ('وصلت لهدف ' + whole_(TARGET) + '|خلاص كده');
+    out.sub = en
+      ? ('Your pay so far is ' + money_(total * rate) + ' EGP.')
+      : ('قبضك لحد دلوقتي ' + money_(total * rate) + ' جنيه.');
     return out;
   }
 
   if (daysLeft <= 0) {
     out.mode = 'closed';
-    out.line = 'الشهر ده خلص|مفيش أيام فاضلة';
-    out.sub = 'أقصى حاجة وصلتها ' + money_(total * rate) + ' جنيه.';
+    out.line = en
+      ? ('This month is over|No days left')
+      : ('الشهر ده خلص|مفيش أيام فاضلة');
+    out.sub = en
+      ? ('The most you reached is ' + money_(total * rate) + ' EGP.')
+      : ('أقصى حاجة وصلتها ' + money_(total * rate) + ' جنيه.');
     return out;
   }
 
@@ -971,9 +995,14 @@ function buildPlan_(total, rate, monthName) {
   if (hoursLeft <= capacity) {
     var perDay = Math.ceil((hoursLeft / daysLeft) * 10) / 10;
     out.mode = 'normal';
-    out.line = 'محتاج ' + hours_(perDay) + ' ساعة في اليوم|من غير أيام ضبل';
-    out.sub = 'يعني ' + hours_(hoursLeft) + ' ساعة كمان، وإجمالي ' + hours_(total + hoursLeft) +
-              ' ساعة = ' + money_((total + hoursLeft) * rate) + ' جنيه. أيام الشهر محسوبة من النهارده.';
+    out.line = en
+      ? ('Need ' + hours_(perDay) + 'h a day|no double shifts')
+      : ('محتاج ' + hours_(perDay) + ' ساعة في اليوم|من غير أيام ضبل');
+    out.sub = en
+      ? ('That is ' + hours_(hoursLeft) + ' more hours, total ' + hours_(total + hoursLeft) +
+         'h = ' + money_((total + hoursLeft) * rate) + ' EGP. Days are counted from today.')
+      : ('يعني ' + hours_(hoursLeft) + ' ساعة كمان، وإجمالي ' + hours_(total + hoursLeft) +
+         ' ساعة = ' + money_((total + hoursLeft) * rate) + ' جنيه. أيام الشهر محسوبة من النهارده.');
     return out;
   }
 
@@ -982,18 +1011,28 @@ function buildPlan_(total, rate, monthName) {
   if (doubles > daysLeft) {
     var maxHours = daysLeft * MAX_DOUBLE;
     out.mode = 'impossible';
-    out.line = whole_(TARGET) + ' مش ممكن الشهر ده|حتى بأيام ضبل كلها';
-    out.sub = 'أقصى حاجة ' + hours_(maxHours) + ' ساعة كمان = ' + money_((total + maxHours) * rate) + ' جنيه.';
+    out.line = en
+      ? (whole_(TARGET) + ' is not possible this month|even with all double days')
+      : (whole_(TARGET) + ' مش ممكن الشهر ده|حتى بأيام ضبل كلها');
+    out.sub = en
+      ? ('The most is ' + hours_(maxHours) + ' more hours = ' + money_((total + maxHours) * rate) + ' EGP.')
+      : ('أقصى حاجة ' + hours_(maxHours) + ' ساعة كمان = ' + money_((total + maxHours) * rate) + ' جنيه.');
     return out;
   }
 
   var normalDays = daysLeft - doubles;
   var planHours = doubles * MAX_DOUBLE + normalDays * MAX_NORMAL;
   out.mode = 'doubles';
-  out.line = 'محتاج ' + doubles + ' ' + daysWord_(doubles) + ' ضبل (15 ساعة)|+ ' +
-             normalDays + ' ' + daysWord_(normalDays) + ' × 10 ساعات';
-  out.sub = 'يعني ' + hours_(planHours) + ' ساعة كمان، وإجمالي ' + hours_(total + planHours) +
-            ' ساعة = ' + money_((total + planHours) * rate) + ' جنيه. أيام الشهر محسوبة من النهارده.';
+  out.line = en
+      ? ('Need ' + doubles + (doubles === 1 ? ' double day' : ' double days') + ' (15h)|+ ' +
+         normalDays + (normalDays === 1 ? ' day' : ' days') + ' × 10 hours')
+      : ('محتاج ' + doubles + ' ' + daysWord_(doubles) + ' ضبل (15 ساعة)|+ ' +
+         normalDays + ' ' + daysWord_(normalDays) + ' × 10 ساعات');
+  out.sub = en
+      ? ('That is ' + hours_(planHours) + ' more hours, total ' + hours_(total + planHours) +
+         'h = ' + money_((total + planHours) * rate) + ' EGP. Days are counted from today.')
+      : ('يعني ' + hours_(planHours) + ' ساعة كمان، وإجمالي ' + hours_(total + planHours) +
+         ' ساعة = ' + money_((total + planHours) * rate) + ' جنيه. أيام الشهر محسوبة من النهارده.');
   return out;
 }
 
