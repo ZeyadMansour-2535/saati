@@ -402,6 +402,11 @@
       <div class="note" id="pSub">—</div>
     </div>
 
+    <div class="actions">
+      <div class="hair"></div>
+      <button class="ghost wide" onclick="openSetup()">رابط البيانات</button>
+    </div>
+
     <div class="foot" id="foot">—</div>
   </div>
 </section>
@@ -453,16 +458,23 @@
 <section class="screen hidden" id="s-setup">
   <div class="appbar"><span class="title">ساعاتي</span></div>
   <div class="body" style="justify-content:center">
-    <div class="plan" style="text-align:center; padding:26px 20px">
+    <div class="plan" style="padding:24px 20px">
       <div style="width:64px; height:64px; margin:0 auto 14px; border-radius:50%; border:2px solid var(--hair); display:flex; align-items:center; justify-content:center">
         <svg viewBox="0 0 24 24" style="width:28px; height:28px; stroke:var(--a1); fill:none; stroke-width:1.8; stroke-linecap:round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5"/><path d="M12 16.4v.01"/></svg>
       </div>
-      <div style="font-size:19px; font-weight:800; margin-bottom:8px">التطبيق لسه مش مربوط بالبيانات</div>
-      <div class="note" id="setupMsg" style="font-size:14px; line-height:1.9">افتح ملف config.js وحطّ رابط الـ Web app بتاع الشيت في DATA_URL، وبعدين ارفع الملفات تاني على GitHub.</div>
+      <div style="font-size:19px; font-weight:800; margin-bottom:8px; text-align:center">رابط البيانات</div>
+      <div class="note" id="setupMsg" style="font-size:14px; line-height:1.9; text-align:center">الصق رابط الـ Web app بتاع الشيت مرة واحدة. الرابط بيتحفظ على الموبايل ده بس، ومش بيترفع على أي مكان.</div>
+      <div class="field" style="margin-top:14px">
+        <div class="k">الرابط (بينتهي بـ /exec)</div>
+        <input id="apiInput" type="url" dir="ltr" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" style="text-align:left">
+      </div>
+      <div class="note" id="setupErr" style="display:none; color:#F87171; margin-top:4px"></div>
     </div>
     <div class="actions">
       <div class="hair"></div>
-      <button class="primary" onclick="boot(true)">حاول تاني</button>
+      <button class="primary" onclick="saveApiUrl()">احفظ و اربط</button>
+      <button class="ghost wide" id="apiClear" style="display:none; margin-top:10px" onclick="clearApiUrl()">امسح الرابط من الجهاز</button>
+      <div class="note" style="text-align:center; margin-top:10px">لو مسحت الرابط التطبيق بيرجع للشاشة دي.</div>
     </div>
   </div>
 </section>
@@ -553,7 +565,6 @@
   </div>
 </div>
 
-<script src="config.js"></script>
 <script>
 var CIRC = 2 * Math.PI * 146;
 var STORE = 'saati.last';
@@ -968,7 +979,7 @@ function taskExists(p, it){
 
 /* POST بسيط (text/plain) عشان من غير preflight — Apps Script مايردّش على OPTIONS */
 function postTask(it, cb){
-  var url = String(typeof DATA_URL === 'undefined' ? '' : DATA_URL).trim();
+  var url = apiUrl();
   if (!url || url.indexOf('http') !== 0){ cb(false); return; }
   var body = JSON.stringify({ action: 'addTask', task: it.task, date: it.date, time: it.time || '' });
   try {
@@ -1305,7 +1316,7 @@ function saveShift(){
 }
 
 function postAction(body, cb){
-  var url = String(typeof DATA_URL === 'undefined' ? '' : DATA_URL).trim();
+  var url = apiUrl();
   if (!url || url.indexOf('http') !== 0){ cb(false); return; }
   try {
     fetch(url, {
@@ -1398,7 +1409,7 @@ var lastArchive = null;
 function downloadArchive(){
   var arc = lastArchive;
   if (!arc) return;
-  var url = String(typeof DATA_URL === 'undefined' ? '' : DATA_URL).trim();
+  var url = apiUrl();
   if (!url || url.indexOf('http') !== 0){ toast('مش مربوط بالبيانات'); return; }
 
   toast('بجهّز الـ PDF...');
@@ -1535,6 +1546,77 @@ function paint(p, offline){
   $('stamp').textContent = 'آخر تحديث ' + val(p.updated) + (offline ? ' · نسخة محفوظة على الموبايل' : '');
 }
 
+/* ================= رابط البيانات (بيتخزن على الجهاز بس) ================= */
+var URL_KEY = 'saati.url';
+
+function apiUrl(){
+  try { return String(localStorage.getItem(URL_KEY) || '').trim(); } catch (e) { return ''; }
+}
+function setApiUrl(u){
+  try { localStorage.setItem(URL_KEY, String(u || '').trim()); } catch (e) {}
+}
+
+function showSetupErr(msg){
+  var el = $('setupErr');
+  if (!el) return;
+  if (!msg){ el.style.display = 'none'; el.textContent = ''; return; }
+  el.style.display = 'block';
+  el.textContent = msg;
+}
+
+function openSetup(){
+  var cur = apiUrl();
+  var inp = $('apiInput');
+  if (inp) inp.value = cur;
+  showSetupErr('');
+  var msg = $('setupMsg');
+  if (msg){
+    msg.textContent = cur
+      ? 'الرابط محفوظ على الموبايل ده بس. تقدر تغيّره أو تمسحه من هنا في أي وقت.'
+      : 'الصق رابط الـ Web app بتاع الشيت مرة واحدة. الرابط بيتحفظ على الموبايل ده بس، ومش بيترفع على أي مكان.';
+  }
+  var clr = $('apiClear');
+  if (clr) clr.style.display = cur ? 'block' : 'none';
+  show('s-setup');
+}
+
+function saveApiUrl(){
+  var v = String(($('apiInput') && $('apiInput').value) || '').trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(v)){
+    showSetupErr('الرابط لازم يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec');
+    haptic(18);
+    return;
+  }
+  showSetupErr('');
+  toast('بجرّب الرابط...');
+  haptic(8);
+  jsonp(v, function(ok, d){
+    if (!ok || !d || d.ok !== true){
+      showSetupErr('الرابط مش راجع بيانات. جرّبه في المتصفح، واتأكد إن Deploy متظبط على Anyone.');
+      return;
+    }
+    setApiUrl(v);
+    var clr = $('apiClear');
+    if (clr) clr.style.display = 'block';
+    toast('اتحفظ ✓');
+    show('s-main');
+    boot(true);
+  });
+}
+
+function clearApiUrl(){
+  try { localStorage.removeItem(URL_KEY); } catch (e) {}
+  try { localStorage.removeItem(STORE); } catch (e) {}
+  var inp = $('apiInput');
+  if (inp) inp.value = '';
+  var clr = $('apiClear');
+  if (clr) clr.style.display = 'none';
+  lastPayload = null;
+  toast('اتمسح من الجهاز');
+  haptic(12);
+  openSetup();
+}
+
 function jsonp(url, cb){
   var name = '__saati' + Date.now() + '_' + Math.floor(Math.random() * 1000);
   var el = document.createElement('script');
@@ -1554,11 +1636,10 @@ function jsonp(url, cb){
 }
 
 function boot(force){
-  var url = String(typeof DATA_URL === 'undefined' ? '' : DATA_URL).trim();
-  if (!url || url.indexOf('http') !== 0){
+  var url = apiUrl();
+  if (!url){
     document.body.classList.remove('loading');
-    setupMsg('افتح ملف config.js وحطّ رابط الـ Web app بتاع الشيت في DATA_URL، وبعدين ارفع الملفات تاني على GitHub.');
-    show('s-setup');
+    openSetup();
     return;
   }
 

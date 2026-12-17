@@ -1,12 +1,11 @@
 /* ساعاتي — service worker
    بيحفظ ملفات التطبيق نفسه عشان يفتح من غير نت.
    البيانات بتيجي من جوجل على الشبكة، وآخر نسخة منها محفوظة في المتصفح. */
-var CACHE = 'saati-v13';
+var CACHE = 'saati-v14';
 
 var SHELL = [
   './',
   './index.html',
-  './config.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -40,21 +39,6 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   /* بيانات جوجل وطلبات JSONP بتمشي على الشبكة ومش بتتحفظ هنا */
   if (url.origin !== self.location.origin) return;
-
-  /* config.js بيتقري من الشبكة الأول، عشان لو غيّرت الرابط يشتغل على طول
-     من غير ما ترفع رقم النسخة */
-  if (url.pathname.slice(-10) === '/config.js') {
-    e.respondWith(
-      fetch(req).then(function (r) {
-        var cp = r.clone();
-        caches.open(CACHE).then(function (c) { c.put(req, cp); });
-        return r;
-      }).catch(function () {
-        return caches.match(req);
-      })
-    );
-    return;
-  }
 
   if (req.mode === 'navigate') {
     e.respondWith(
