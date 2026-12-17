@@ -110,7 +110,7 @@
 
   @keyframes screenIn{from{opacity:0; transform:translateY(12px) scale(.994)} to{opacity:1; transform:none}}
   @keyframes screenBack{from{opacity:0; transform:translateY(-10px) scale(.994)} to{opacity:1; transform:none}}
-  .screen.enter{animation:screenIn .34s cubic-bezier(.22,1,.36,1) both}
+  .screen.enter{animation:screenIn .26s cubic-bezier(.22,1,.36,1) both}
   .screen.enter.from-back{animation-name:screenBack}
 
   @keyframes rise{from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none}}
@@ -171,7 +171,7 @@
   .sheet{position:absolute; inset-inline:0; bottom:0; margin:0 auto; max-width:560px;
     background:var(--card); border:1px solid var(--hair); border-bottom:0; border-radius:24px 24px 0 0;
     padding:20px 18px calc(18px + env(safe-area-inset-bottom));
-    transform:translateY(104%); transition:transform .34s cubic-bezier(.22,1,.36,1); will-change:transform}
+    transform:translateY(104%); transition:transform .26s cubic-bezier(.22,1,.36,1); will-change:transform}
   .sheetwrap.open .sheet{transform:none}
   .sheet h3{margin:0 0 4px; font-size:18px; font-weight:800; letter-spacing:-.2px}
   .sheet .hint{color:var(--ink3); font-size:12.5px; line-height:1.7; margin-bottom:14px}
@@ -299,15 +299,10 @@
         <button class="ghost" id="vacBtn" onclick="toggleTodayVacation()">أجازة</button>
         <button class="primary" id="shiftBtn" onclick="openShiftSheet()">تسجيل الحضور والانصراف</button>
       </div>
+      <button class="ghost wide" style="margin-top:10px" onclick="openDays()">سجل الأيام</button>
       <div class="note nudge" id="sNudge" style="display:none"></div>
     </div>
 
-    <div class="plan">
-      <div class="eyebrow"><span class="dot"></span>خطة الشهر</div>
-      <div class="head" id="planHead">—</div>
-      <div class="big" id="pLine">—</div>
-      <div class="note" id="pSub">—</div>
-    </div>
     <div class="note" id="stamp" style="text-align:center; font-size:12px; margin-top:-4px">—</div>
 
     <div class="actions">
@@ -326,9 +321,6 @@
 <!-- ================= التفاصيل ================= -->
 <section class="screen hidden" id="s-details">
   <div class="appbar">
-    <button class="backbtn" onclick="show('s-main', {back:true})" aria-label="رجوع">
-      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
-    </button>
     <span class="title">التفاصيل</span>
     <span class="spacer"></span>
     <span class="pill" id="month2">—</span>
@@ -389,6 +381,13 @@
       </div>
     </div>
 
+    <div class="plan">
+      <div class="eyebrow"><span class="dot"></span>خطة الشهر</div>
+      <div class="head" id="planHead">—</div>
+      <div class="big" id="pLine">—</div>
+      <div class="note" id="pSub">—</div>
+    </div>
+
     <div class="foot" id="foot">—</div>
   </div>
 </section>
@@ -396,9 +395,6 @@
 <!-- ================= المهام ================= -->
 <section class="screen hidden" id="s-tasks">
   <div class="appbar">
-    <button class="backbtn" onclick="show('s-main', {back:true})" aria-label="رجوع">
-      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
-    </button>
     <span class="title">المهام</span>
     <span class="spacer"></span>
     <span class="pill" id="taskCount">—</span>
@@ -417,6 +413,16 @@
   </button>
 </section>
 
+
+<!-- ================= سجل الأيام ================= -->
+<section class="screen hidden" id="s-days">
+  <div class="appbar">
+    <span class="title">سجل الأيام</span>
+    <span class="spacer"></span>
+    <span class="pill" id="daysCount">—</span>
+  </div>
+  <div class="body" id="daysBody"></div>
+</section>
 
 <!-- ================= شاشة البيانات مش مربوطة ================= -->
 <section class="screen hidden" id="s-setup">
@@ -466,6 +472,11 @@
     <h3>الحضور والانصراف</h3>
     <div class="hint">سيب الخانة فاضية لو مش عايز تغيرها.</div>
     <div class="hint2" id="shiftDateLabel">—</div>
+    <div class="chips" style="margin-bottom:10px">
+      <button class="dchip" onclick="presetShift('double')">ضبل ١٠ص ← ١ص</button>
+      <button class="dchip" onclick="presetShift('now')">الوقت الحالي</button>
+    </div>
+    <div class="warnline" id="doubleNote" style="display:none"></div>
 
     <div class="fhead"><span class="fl">حضور</span><button class="sw" id="swIn" onclick="toggleShiftField('in')">مسجّل</button></div>
     <div class="wheelwrap" id="wrapIn">
@@ -565,8 +576,13 @@ function setNum(el, text, dur){
 }
 
 var currentView = null;
+function pushHist(state){
+  try { history.pushState(state, '', location.pathname + location.search + '#' + (state.v || state.s || '')); } catch (e) {}
+}
+
 function show(id, opts){
   var back = !!(opts && opts.back);
+  var noPush = !!(opts && opts.noPush);
   var all = document.querySelectorAll('.screen');
   for (var i = 0; i < all.length; i++){
     all[i].classList.add('hidden');
@@ -584,7 +600,32 @@ function show(id, opts){
   if (b) b.scrollTop = 0;
   if (currentView && currentView !== id) haptic(8);
   currentView = id;
+  if (!noPush) pushHist(id === 's-main' ? { v: 's-main' } : { v: id });
 }
+
+/* زرار الرجوع بتاع الأندرويد: بيقفل الشيت المفتوح، وبعدين يرجع للرئيسية */
+function anySheetOpen(){
+  var ids = ['taskSheet', 'shiftSheet', 'daySheet'];
+  for (var i = 0; i < ids.length; i++){
+    var el = $(ids[i]);
+    if (el && !el.classList.contains('hidden')) return ids[i];
+  }
+  return '';
+}
+function closeSheetVisual(id){
+  var el = $(id);
+  if (!el) return;
+  el.classList.remove('open');
+  setTimeout(function(){ el.classList.add('hidden'); }, 250);
+}
+window.addEventListener('popstate', function(e){
+  var st = e.state || {};
+  var open = anySheetOpen();
+  if (open && st.s !== open){ closeSheetVisual(open); return; }
+  if (st.s) return;
+  var v = st.v || 's-main';
+  show(v, { back: true, noPush: true });
+});
 function setupMsg(text){ $('setupMsg').textContent = text; }
 
 function renderDash(p){
@@ -770,6 +811,7 @@ function openTaskSheet(){
   w.classList.remove('hidden');
   void w.offsetWidth;
   w.classList.add('open');
+  pushHist({ s: 'taskSheet' });
   setTimeout(function(){ try { $('tTask').focus(); } catch (e) {} }, 330);
   haptic(8);
 }
@@ -777,9 +819,10 @@ function openTaskSheet(){
 function closeTaskSheet(){
   var w = $('taskSheet');
   if (!w || w.classList.contains('hidden')) return;
-  w.classList.remove('open');
-  setTimeout(function(){ w.classList.add('hidden'); }, 330);
   try { $('tTask').blur(); } catch (e) {}
+  if (history.state && history.state.s === 'taskSheet') { history.back(); return; }
+  w.classList.remove('open');
+  setTimeout(function(){ w.classList.add('hidden'); }, 260);
 }
 
 function taskExists(p, it){
@@ -986,6 +1029,7 @@ function openShiftSheet(){
   w.classList.remove('hidden');
   void w.offsetWidth;
   w.classList.add('open');
+  pushHist({ s: 'shiftSheet' });
   haptic(8);
 
   /* لازم الشيت يكون ظاهر عشان العجلة تاخد مكانها وتقف على الوقت الصح */
@@ -998,8 +1042,9 @@ function openShiftSheet(){
 function closeShiftSheet(){
   var w = $('shiftSheet');
   if (!w || w.classList.contains('hidden')) return;
+  if (history.state && history.state.s === 'shiftSheet') { history.back(); return; }
   w.classList.remove('open');
-  setTimeout(function(){ w.classList.add('hidden'); }, 330);
+  setTimeout(function(){ w.classList.add('hidden'); }, 260);
 }
 
 function shiftCurrent(kind){
@@ -1112,6 +1157,53 @@ function toggleTodayVacation(){
   });
 }
 
+/* ================= سجل الأيام ================= */
+function openDays(){
+  show('s-days');
+}
+
+function renderDays(p){
+  var list = (p && p.data && p.data.days) || [];
+  var body = $('daysBody');
+  if (!body) return;
+  $('daysCount').textContent = list.length ? list.length + ' يوم' : 'فاضي';
+  if (!list.length){
+    body.innerHTML = '<div class="empty">مفيش أيام مسجلة الشهر ده لسه.</div>';
+    return;
+  }
+  var html = '';
+  for (var i = list.length - 1; i >= 0; i--){
+    var d = list[i];
+    var right = d.vac ? 'اجازة' : ((d['in'] || '—') + '  ←  ' + (d.out || '—'));
+    html += '<div class="dayrow' + (d.vac ? ' vac' : '') + '">' +
+      '<div class="dl">' + esc(d.label) + '</div>' +
+      '<div class="dt">' + esc(right) + '</div>' +
+      '<div class="dh">' + (d.hours === '' || d.hours == null ? '' : esc(d.hours) + ' س') + '</div>' +
+    '</div>';
+  }
+  body.innerHTML = html;
+}
+
+/* ================= إعدادات سريعة للشيفت ================= */
+function presetShift(kind){
+  if (kind === 'double'){
+    setShiftField('in', '10:00', true);
+    setShiftField('out', '1:00', true);
+    var n = $('doubleNote');
+    if (n){
+      n.style.display = 'block';
+      n.textContent = 'ملاحظة: معادلة الشيت بتحسب الحضور مسائي، فالضبل ١٠ص هيتحسب ٣ ساعات لحد ما نظبط المعادلة.';
+    }
+  } else {
+    var nowT = t12(hhmm(new Date()));
+    setShiftField('in', nowT, true);
+    setShiftField('out', nowT, false);
+    var n2 = $('doubleNote');
+    if (n2) n2.style.display = 'none';
+  }
+  haptic(8);
+}
+
 /* ================= يوم اجازة ================= */
 var dayTarget = { date: '', label: '', on: true };
 
@@ -1129,14 +1221,16 @@ function openDaySheet(date, label, on){
   w.classList.remove('hidden');
   void w.offsetWidth;
   w.classList.add('open');
+  pushHist({ s: 'daySheet' });
   haptic(8);
 }
 
 function closeDaySheet(){
   var w = $('daySheet');
   if (!w || w.classList.contains('hidden')) return;
+  if (history.state && history.state.s === 'daySheet') { history.back(); return; }
   w.classList.remove('open');
-  setTimeout(function(){ w.classList.add('hidden'); }, 330);
+  setTimeout(function(){ w.classList.add('hidden'); }, 260);
 }
 
 function applyDay(){
@@ -1189,6 +1283,7 @@ function paint(p, offline){
   lastPayload = p;
   renderDash(p);
   renderTasks(p);
+  renderDays(p);
   $('stamp').textContent = 'آخر تحديث ' + val(p.updated) + (offline ? ' · نسخة محفوظة على الموبايل' : '');
 }
 
@@ -1220,8 +1315,9 @@ function boot(force){
   }
 
   var btn = document.querySelector('#s-main .iconbtn');
-  var hasCache = !!cacheLoad();
-  if (!hasCache) document.body.classList.add('loading');
+  var cached0 = cacheLoad();
+  if (cached0) { try { paint(cached0, false); } catch (e) {} }   /* فوري من غير نت */
+  else document.body.classList.add('loading');
   if (btn) btn.classList.add('spin');
   if (force) { $('stamp').textContent = 'بيحمّل...'; haptic(10); }
 
@@ -1261,9 +1357,9 @@ buildWheelCol($('wInM'), 0, 59, true);
 buildWheelCol($('wOutH'), 1, 12, false);
 buildWheelCol($('wOutM'), 0, 59, true);
 
-if (location.hash === '#tasks') setTimeout(function(){ show('s-tasks'); }, 0);
-else if (location.hash === '#details') setTimeout(function(){ show('s-details'); }, 0);
-else show('s-main');
+if (location.hash === '#s-tasks') setTimeout(function(){ show('s-tasks', { noPush: true }); }, 0);
+else if (location.hash === '#s-details') setTimeout(function(){ show('s-details', { noPush: true }); }, 0);
+else show('s-main', { noPush: true });
 boot(false);
 
 /* أول ما الصفحة ترجع من الخلفية، نحدّث البيانات بهدوء */

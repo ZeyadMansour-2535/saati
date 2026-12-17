@@ -386,12 +386,15 @@ function monthDaysState_(sh) {
   var todayKey = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
   var monthName = activeMonth_();
   var info = monthInfo_(monthName);
-  var out = { missing: [], vacation: [], worked: 0 };
+  var out = { missing: [], vacation: [], worked: 0, log: [] };
   if (!info) return out;
 
   var rows = info.days;
-  var vals;
-  try { vals = sh.getRange(2, 1, rows, 3).getValues(); } catch (e) { return out; }
+  var vals, hrs;
+  try {
+    vals = sh.getRange(2, 1, rows, 3).getValues();
+    hrs = sh.getRange(2, 4, rows, 1).getValues();
+  } catch (e) { return out; }
 
   for (var i = 0; i < vals.length; i++) {
     var dayNum = i + 1;
@@ -403,6 +406,17 @@ function monthDaysState_(sh) {
     var label = info.m + '/' + dayNum;
 
     var isVac = /اجاز/.test(inText) && /اجاز/.test(outText);
+    var hv = num_(hrs && hrs[i] ? hrs[i][0] : null);
+
+    if (inText !== '' || outText !== '') {
+      out.log.push({
+        date: key, label: label,
+        in: isVac ? '' : inText, out: isVac ? '' : outText,
+        hours: (hv === null ? '' : hours_(hv)),
+        vac: isVac
+      });
+    }
+
     if (isVac) { out.vacation.push({ date: key, label: label }); continue; }
 
     if (inText === '' && outText === '') { out.missing.push({ date: key, label: label }); continue; }
@@ -630,6 +644,7 @@ function getDashboard() {
       offDates: off ? off.dates.join(',') : '',
       shift: (function () { try { return shiftInfo_(sh); } catch (e) { return {}; } })(),
       missing: (function () { try { return monthDaysState_(sh).missing; } catch (e) { return []; } })(),
+      days: (function () { try { return monthDaysState_(sh).log; } catch (e) { return []; } })(),
       vacations: (function () { try { return monthDaysState_(sh).vacation; } catch (e) { return []; } })()
     },
     plan: buildPlan_(total, rate, monthName)
