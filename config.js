@@ -14,4 +14,4 @@
  * مثال:
  *   var DATA_URL = 'https://script.google.com/macros/s/AKfycb.../exec';
  */
-var DATA_URL = '';
+var DATA_URL = 'https://script.google.com/macros/s/AKfycbxUCdsPx8AZG544qgSgz4DL5o1_9sgwoodQrNn0916G5rB3h6sj93-6cedVZA7yZRbW/exec';
