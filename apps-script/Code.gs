@@ -568,9 +568,10 @@ function saveShift_(body) {
   var inP = String(b.inP == null ? '' : b.inP).trim();
   var outP = String(b.outP == null ? '' : b.outP).trim();
   var force = b.force === true;
+  var clear = b.clear === true;
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return { ok: false, error: 'تاريخ غلط' };
-  if (!inVal && !outVal) return { ok: false, error: 'مفيش وقت' };
+  if (!clear && !inVal && !outVal) return { ok: false, error: 'مفيش وقت' };
 
   var parts = dateStr.split('-');
   var y = Number(parts[0]), mo = Number(parts[1]), dd = Number(parts[2]);
@@ -583,6 +584,20 @@ function saveShift_(body) {
 
   var row = findDayRow_(sh, target);
   if (!row) return { ok: false, error: 'مش لاقي صف اليوم في الشيت' };
+
+  /* مسح تسجيل يوم كامل من السجل */
+  if (clear) {
+    var cIn = String(sh.getRange(row, 2).getValue() == null ? '' : sh.getRange(row, 2).getValue()).trim();
+    var cOut = String(sh.getRange(row, 3).getValue() == null ? '' : sh.getRange(row, 3).getValue()).trim();
+    if (/اجاز/.test(cIn) && /اجاز/.test(cOut)) {
+      return { ok: false, error: 'اليوم ده مسجل اجازة — شيلها من شاشة الرئيسية' };
+    }
+    if (!cIn && !cOut) return { ok: true, date: dateStr, cleared: true, applied: {}, replaced: {} };
+    sh.getRange(row, 2).setNumberFormat('@');
+    sh.getRange(row, 3).setNumberFormat('@');
+    sh.getRange(row, 2, 1, 2).setValues([['', '']]);
+    return { ok: true, date: dateStr, cleared: true, applied: {}, replaced: { in: cIn, out: cOut } };
+  }
 
   var writes = [];
   if (inVal) writes.push({ col: 2, field: 'in', raw: inVal, p: inP });

@@ -304,6 +304,10 @@
   .dayrow .dt{flex:1; color:var(--ink2); font-size:14px; letter-spacing:.2px}
   .dayrow .dh{color:var(--a1); font-size:13px; font-weight:800; min-width:52px; text-align:end}
   .dayrow.vac .dt{color:var(--a1); font-weight:700}
+  .dayrow[role=button]{cursor:pointer}
+  .dayrow[role=button]:active{transform:scale(.985)}
+  .dedit{width:16px; height:16px; flex:0 0 auto; stroke:var(--ink3); fill:none; stroke-width:2;
+    stroke-linecap:round; stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -604,6 +608,7 @@
       </div>
     </div>
     <div class="warnline" id="warnOut" style="display:none"></div>
+    <button class="ghost wide" id="shiftClear" style="display:none; margin:2px 0 10px" onclick="askClearDay()">امسح تسجيل اليوم</button>
     <div class="row2">
       <button class="ghost" onclick="closeShiftSheet()">إلغاء</button>
       <button class="primary" onclick="saveShift()">حفظ</button>
@@ -721,6 +726,7 @@ var STATIC_AR = {
   '\u0627\u0639\u062a\u0628\u0631\u0647\u0627 \u0627\u062c\u0627\u0632\u0629': 'Mark as vacation',
   '\u0644\u0648\u0646 \u0627\u0644\u062a\u0637\u0628\u064a\u0642': 'App colour',
   '\u0627\u062e\u062a\u0627\u0631 \u0644\u0648\u0646 \u062c\u0627\u0647\u0632\u060c \u0623\u0648 \u062d\u0631\u0651\u0643 \u0627\u0644\u0645\u0624\u0634\u0631 \u0644\u0623\u064a \u062f\u0631\u062c\u0629 \u0627\u0646\u062a \u0639\u0627\u0648\u0632\u0647\u0627.': 'Pick a ready colour, or drag the slider to any shade you want.',
+  '\u0627\u0645\u0633\u062d \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u064a\u0648\u0645': "Delete this day's log",
   '\u062a\u0645': 'Done'
 };
 var ATTR_AR = {
@@ -1437,7 +1443,7 @@ function addTask(){
 
 /* ================= الحضور والانصراف ================= */
 var WITEM = 44;
-var shiftTarget = { date: '', inOn: false, outOn: false, origIn: '', origOut: '', inP: 'م', outP: 'ص', useY: false };
+var shiftTarget = { date: '', inOn: false, outOn: false, origIn: '', origOut: '', inP: 'م', outP: 'ص', useY: false, edit: false, label: '' };
 
 function hhmm(d){ return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
 
@@ -1590,28 +1596,57 @@ function refreshWarns(){
 }
 
 function shiftLabel(){
+  if (shiftTarget.edit){
+    return L('تعديل شيفت ', 'Editing shift ') + (shiftTarget.label || shiftTarget.date);
+  }
   return L('شيفت ', 'Shift ') + shiftTarget.date +
          (shiftTarget.useY ? L(' · امبارح', ' · yesterday') : L(' · النهارده', ' · today'));
 }
 
-function openShiftSheet(){
+/* من غير تاريخ: شيفت النهارده. ومع تاريخ: تعديل يوم من السجل */
+function editDay(date, label){
+  if (!date) return;
+  openShiftSheet(date, label);
+}
+
+function openShiftSheet(dateStr, label){
   var s = ((lastPayload && lastPayload.data && lastPayload.data.shift) || {});
   var now = new Date();
-  var useY = !!s.openYesterday;
-  var date = useY ? (s.yesterday || s.today) : (s.today || todayISO());
-  var inVal = useY ? (s.yIn || '') : (s.in || '');
-  var outVal = useY ? (s.yOut || '') : (s.out || '');
+  var editing = !!dateStr;
+  var useY = false;
+  var date, inVal = '', outVal = '';
+  if (editing){
+    date = dateStr;
+    var list = (lastPayload && lastPayload.data && lastPayload.data.days) || [];
+    for (var li = 0; li < list.length; li++){
+      if (list[li].date === date){ inVal = list[li]['in'] || ''; outVal = list[li].out || ''; break; }
+    }
+  } else {
+    useY = !!s.openYesterday;
+    date = useY ? (s.yesterday || s.today) : (s.today || todayISO());
+    inVal = useY ? (s.yIn || '') : (s.in || '');
+    outVal = useY ? (s.yOut || '') : (s.out || '');
+  }
   var nowP = now.getHours() < 12 ? 'ص' : 'م';
   var nowT = t12(hhmm(now)) + nowP;   /* العجلة 12 ساعة + ص/م */
 
   shiftTarget.date = date;
   shiftTarget.useY = useY;
+  shiftTarget.edit = editing;
+  shiftTarget.label = label || '';
   shiftTarget.origIn = inVal;
   shiftTarget.origOut = outVal;
   $('shiftDateLabel').textContent = shiftLabel();
+  var clr = $('shiftClear');
+  if (clr){
+    clr.style.display = editing ? 'flex' : 'none';
+    clr.removeAttribute('data-armed');
+    clr.textContent = L('امسح تسجيل اليوم', "Delete this day's log");
+  }
 
   var inOn, outOn;
-  if (!inVal && !outVal){ inOn = true; outOn = false; }
+  if (editing){ inOn = true; outOn = true; }
+  else if (!inVal && !outVal){ inOn = true; outOn = false; }
   else if (inVal && !outVal){ inOn = false; outOn = true; }
   else { inOn = false; outOn = false; }
 
@@ -1711,6 +1746,51 @@ function saveShift(){
   });
 }
 
+
+/* مسح تسجيل يوم كامل من السجل — دوسة أولى بتسلّح الزرار، والتانية بتمسح */
+function askClearDay(){
+  var b = $('shiftClear');
+  if (!b) return;
+  if (b.getAttribute('data-armed') !== '1'){
+    b.setAttribute('data-armed', '1');
+    b.textContent = L('متأكد؟ دوس تاني للمسح', 'Sure? Tap again to delete');
+    haptic(14);
+    setTimeout(function(){
+      if (!b) return;
+      b.removeAttribute('data-armed');
+      b.textContent = L('امسح تسجيل اليوم', "Delete this day's log");
+    }, 4500);
+    return;
+  }
+  b.removeAttribute('data-armed');
+  b.textContent = L('امسح تسجيل اليوم', "Delete this day's log");
+  clearDay();
+}
+
+function clearDay(){
+  var date = shiftTarget.date;
+  if (!date) return;
+  closeShiftSheet();
+  toast(L('بيمسح...', 'Deleting...'));
+  haptic(10);
+  postAction({ action: 'saveShift', date: date, clear: true, force: true }, function(sent){
+    if (!sent){ toast(L('محتاج نت عشان يتمسح', 'Needs internet to delete')); return; }
+    var tries = 0;
+    (function check(){
+      tries++;
+      boot(false);
+      setTimeout(function(){
+        var list = (lastPayload && lastPayload.data && lastPayload.data.days) || [];
+        var still = false;
+        for (var i = 0; i < list.length; i++) if (list[i].date === date) still = true;
+        if (!still){ haptic(12); toast(L('اتمسح من السجل', 'Removed from the log')); }
+        else if (tries < 4){ check(); }
+        else toast(L('مش قادر أتأكد — افتح الشيت وشوف', 'Could not confirm — open the sheet and check'));
+      }, 1100 * tries);
+    })();
+  });
+}
+
 function postAction(body, cb){
   var url = apiUrl();
   if (!url || url.indexOf('http') !== 0){ cb(false); return; }
@@ -1795,10 +1875,12 @@ function renderDays(p){
   for (var i = 0; i < list.length; i++){
     var d = list[i];
     var right = d.vac ? L('اجازة', 'Vacation') : ((ampmText(d['in']) || '—') + '  ←  ' + (ampmText(d.out) || '—'));
-    html += '<div class="dayrow' + (d.vac ? ' vac' : '') + '">' +
+    var tap = d.vac ? '' : ' role="button" tabindex="0" onclick="editDay(\'' + esc(d.date) + '\',\'' + esc(d.label) + '\')"';
+    html += '<div class="dayrow' + (d.vac ? ' vac' : '') + '"' + tap + '>' +
       '<div class="dl">' + esc(d.label) + '</div>' +
       '<div class="dt">' + esc(right) + '</div>' +
       '<div class="dh">' + (d.hours === '' || d.hours == null ? '' : esc(d.hours) + L(' س', 'h')) + '</div>' +
+      (d.vac ? '' : '<svg class="dedit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>') +
     '</div>';
   }
   body.innerHTML = html;
