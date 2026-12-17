@@ -902,7 +902,7 @@ function openShiftSheet(){
   var date = useY ? (s.yesterday || s.today) : (s.today || todayISO());
   var inVal = useY ? (s.yIn || '') : (s.in || '');
   var outVal = useY ? (s.yOut || '') : (s.out || '');
-  var nowT = hhmm(now);
+  var nowT = t12(hhmm(now));   /* العجلة 12 ساعة */
 
   shiftTarget.date = date;
   shiftTarget.origIn = inVal;
