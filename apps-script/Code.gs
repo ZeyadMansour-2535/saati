@@ -325,6 +325,8 @@ function saveShift_(body) {
   var dateStr = String(b.date || '').trim();
   var inVal = String(b['in'] == null ? '' : b['in']).trim();
   var outVal = String(b.out == null ? '' : b.out).trim();
+  var inP = String(b.inP == null ? '' : b.inP).trim();
+  var outP = String(b.outP == null ? '' : b.outP).trim();
   var force = b.force === true;
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return { ok: false, error: 'تاريخ غلط' };
@@ -343,14 +345,14 @@ function saveShift_(body) {
   if (!row) return { ok: false, error: 'مش لاقي صف اليوم في الشيت' };
 
   var writes = [];
-  if (inVal) writes.push({ col: 2, field: 'in', raw: inVal });
-  if (outVal) writes.push({ col: 3, field: 'out', raw: outVal });
+  if (inVal) writes.push({ col: 2, field: 'in', raw: inVal, p: inP });
+  if (outVal) writes.push({ col: 3, field: 'out', raw: outVal, p: outP });
 
   var replaced = {}, applied = {};
 
   for (var i = 0; i < writes.length; i++) {
     var w = writes[i];
-    var txt = time12_(w.raw);
+    var txt = time12_(w.raw, w.p);
     if (!txt) return { ok: false, error: 'وقت غلط: ' + w.raw };
     var cell = sh.getRange(row, w.col);
     var existing = String(cell.getValue() == null ? '' : cell.getValue()).trim();
@@ -367,14 +369,15 @@ function saveShift_(body) {
   return { ok: true, date: dateStr, applied: applied, replaced: replaced };
 }
 
-/** "17:05" أو "5:05" -> "5:05" بنفس طريقة الشيت */
-function time12_(v) {
+/** "17:05" أو "5:05" -> "5:05" بنفس طريقة الشيت، وبينضاف ص/م لو التطبيق بعتها */
+function time12_(v, p) {
   var m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})$/);
   if (!m) return '';
   var h = Number(m[1]), mm = m[2];
   if (h > 23) return '';
   var h12 = ((h + 11) % 12) + 1;
-  return h12 + ':' + mm;
+  var mark = (p === 'ص' || p === 'م') ? p : '';
+  return h12 + ':' + mm + mark;
 }
 
 /**

@@ -226,6 +226,12 @@
     color:var(--ink3); transition:color .18s ease, transform .18s ease}
   .wheelitem.on{color:var(--ink)}
   .wsep{width:12px; display:flex; align-items:center; justify-content:center; color:var(--ink3); font-size:22px; font-weight:800}
+  .ampm{display:flex; flex-direction:column; justify-content:center; gap:8px; padding:0 2px}
+  .amp{width:46px; height:38px; border-radius:12px; border:1px solid var(--hair); background:rgba(255,255,255,.02);
+    color:var(--ink3); font-size:16px; font-weight:800; font-family:inherit;
+    transition:transform .16s cubic-bezier(.22,1,.36,1), color .18s ease, border-color .18s ease, background-color .18s ease}
+  .amp.on{color:var(--btnInk); background:linear-gradient(90deg,var(--a1),var(--a2)); border-color:transparent}
+  .amp:active{transform:scale(.94)}
 
   /* ================= شرائح الأيام ================= */
   .chips{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 2px}
@@ -490,6 +496,10 @@
       <div class="wheelcol" id="wInH"></div>
       <div class="wsep">:</div>
       <div class="wheelcol" id="wInM"></div>
+      <div class="ampm">
+        <button class="amp" id="ampInS" onclick="setPeriod('in','ص')">ص</button>
+        <button class="amp" id="ampInM" onclick="setPeriod('in','م')">م</button>
+      </div>
     </div>
     <div class="warnline" id="warnIn" style="display:none"></div>
 
@@ -499,6 +509,10 @@
       <div class="wheelcol" id="wOutH"></div>
       <div class="wsep">:</div>
       <div class="wheelcol" id="wOutM"></div>
+      <div class="ampm">
+        <button class="amp" id="ampOutS" onclick="setPeriod('out','ص')">ص</button>
+        <button class="amp" id="ampOutM" onclick="setPeriod('out','م')">م</button>
+      </div>
     </div>
     <div class="warnline" id="warnOut" style="display:none"></div>
     <div class="row2">
@@ -922,14 +936,45 @@ function addTask(){
 
 /* ================= الحضور والانصراف ================= */
 var WITEM = 44;
-var shiftTarget = { date: '', inOn: false, outOn: false, origIn: '', origOut: '' };
+var shiftTarget = { date: '', inOn: false, outOn: false, origIn: '', origOut: '', inP: 'م', outP: 'ص' };
 
 function hhmm(d){ return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+
+/* "10:00ص" أو "5:05" أو "22:00" -> {h:1..12, m:0..59, p:'ص'|'م'|''} */
+function parseT(v){
+  var s = String(v == null ? '' : v).trim();
+  var p = '';
+  var last = s.slice(-1);
+  if (last === 'ص' || last === 'م'){ p = last; s = s.slice(0, -1).trim(); }
+  var m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  var h = Number(m[1]), mm = Number(m[2]);
+  if (h > 23 || mm > 59) return null;
+  return { h: ((h + 11) % 12) + 1, m: mm, p: p };
+}
 function t12(v){
-  var m = String(v || '').match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return '';
-  var h = Number(m[1]);
-  return (((h + 11) % 12) + 1) + ':' + m[2];
+  var t = parseT(v);
+  if (!t) return '';
+  return t.h + ':' + pad2(t.m);
+}
+
+/* الشيت لوحده كان بيفترض: الحضور مسائي والانصراف صباحي. */
+function inferP(kind){ return kind === 'in' ? 'م' : 'ص'; }
+
+/* نفس الوقت؟ بنقارن الساعة والدقيقة وص/م، والمسجّل القديم من غير ص/م بياخد الافتراضي */
+function sameAs(kind, orig, h12, m, p){
+  var t = parseT(orig);
+  if (!t) return false;
+  var op = t.p || inferP(kind);
+  return t.h === h12 && t.m === m && op === p;
+}
+
+/* نفس المقارنة، بس بين اللي في الشيت واللي التطبيق بعته */
+function sameText(kind, live, want){
+  var a = parseT(live), b = parseT(want);
+  if (!a || !b) return false;
+  var ap = a.p || inferP(kind);
+  return a.h === b.h && a.m === b.m && ap === b.p;
 }
 
 function buildWheelCol(col, min, max, pad){
@@ -957,22 +1002,47 @@ function wheelSet(col, v){
 function wheelVal(col){ return Math.round(col.scrollTop / WITEM); }
 function wheelTime(hc, mc){ return (wheelVal(hc) + 1) + ':' + pad2(wheelVal(mc)); }
 
-/* العجلة 12 ساعة زي ساعة الحيطة، والشيت نفسه بيقرا الحضور مسائي والانصراف صباحي */
-function to24(kind, t12v){
+/* العجلة 12 ساعة زي ساعة الحيطة، وص/م جنبها هي اللي بتقول الصبح ولا بالليل */
+function to24(t12v, p){
   var m = String(t12v || '').match(/^(\d{1,2}):(\d{2})$/);
   if (!m) return '';
   var h = Number(m[1]), mm = m[2];
-  if (kind === 'in') return pad2(h === 12 ? 12 : h + 12) + ':' + mm;
-  return pad2(h === 12 ? 0 : h) + ':' + mm;
+  var h24 = (h % 12) + (p === 'م' ? 12 : 0);
+  return pad2(h24) + ':' + mm;
+}
+
+function curParts(kind){
+  var hEl = $(kind === 'in' ? 'wInH' : 'wOutH');
+  var mEl = $(kind === 'in' ? 'wInM' : 'wOutM');
+  return { h: wheelVal(hEl) + 1, m: wheelVal(mEl) };
+}
+function curP(kind){ return kind === 'in' ? shiftTarget.inP : shiftTarget.outP; }
+function curText(kind){
+  var t = curParts(kind);
+  return t.h + ':' + pad2(t.m) + curP(kind);
+}
+function paintPeriod(kind){
+  var p = curP(kind);
+  var s = $(kind === 'in' ? 'ampInS' : 'ampOutS');
+  var m = $(kind === 'in' ? 'ampInM' : 'ampOutM');
+  if (s) s.classList.toggle('on', p === 'ص');
+  if (m) m.classList.toggle('on', p === 'م');
+}
+function setPeriod(kind, p){
+  if (kind === 'in') shiftTarget.inP = p; else shiftTarget.outP = p;
+  paintPeriod(kind);
+  refreshWarns();
+  haptic(6);
 }
 
 function setShiftField(kind, timeStr, on){
   var h = $(kind === 'in' ? 'wInH' : 'wOutH');
   var m = $(kind === 'in' ? 'wInM' : 'wOutM');
-  var parts = String(timeStr || '').split(':');
-  var hh = Number(parts[0] || 12);
-  wheelSet(h, (hh >= 1 && hh <= 12 ? hh : 12) - 1);
-  wheelSet(m, Number(parts[1] || 0));
+  var t = parseT(timeStr);
+  wheelSet(h, (t ? t.h : 12) - 1);
+  wheelSet(m, t ? t.m : 0);
+  var pp = (t && t.p) ? t.p : inferP(kind);
+  if (kind === 'in') shiftTarget.inP = pp; else shiftTarget.outP = pp;
   if (kind === 'in') shiftTarget.inOn = !!on; else shiftTarget.outOn = !!on;
   applyShiftToggle(kind);
 }
@@ -986,6 +1056,7 @@ function applyShiftToggle(kind){
   }
   var w = $(kind === 'in' ? 'wrapIn' : 'wrapOut');
   if (w) w.classList.toggle('off', !on);
+  paintPeriod(kind);
   refreshWarns();
 }
 
@@ -1002,10 +1073,10 @@ function refreshWarns(){
     if (!el) return;
     var on = kind === 'in' ? shiftTarget.inOn : shiftTarget.outOn;
     var orig = kind === 'in' ? shiftTarget.origIn : shiftTarget.origOut;
-    var cur = wheelTime($(kind === 'in' ? 'wInH' : 'wOutH'), $(kind === 'in' ? 'wInM' : 'wOutM'));
-    if (on && orig && t12(cur) !== t12(orig)){
+    var cp = curParts(kind);
+    if (on && orig && !sameAs(kind, orig, cp.h, cp.m, curP(kind))){
       el.style.display = 'block';
-      el.textContent = 'هيتبدّل من ' + orig + ' لـ ' + cur;
+      el.textContent = 'هيتبدّل من ' + orig + ' لـ ' + curText(kind);
     } else {
       el.style.display = 'none';
     }
@@ -1019,7 +1090,8 @@ function openShiftSheet(){
   var date = useY ? (s.yesterday || s.today) : (s.today || todayISO());
   var inVal = useY ? (s.yIn || '') : (s.in || '');
   var outVal = useY ? (s.yOut || '') : (s.out || '');
-  var nowT = t12(hhmm(now));   /* العجلة 12 ساعة */
+  var nowP = now.getHours() < 12 ? 'ص' : 'م';
+  var nowT = t12(hhmm(now)) + nowP;   /* العجلة 12 ساعة + ص/م */
 
   shiftTarget.date = date;
   shiftTarget.origIn = inVal;
@@ -1065,12 +1137,20 @@ function saveShift(){
   var want = {};
 
   if (shiftTarget.inOn){
-    var iv = wheelTime($('wInH'), $('wInM'));
-    if (iv !== t12(shiftTarget.origIn)) { body['in'] = to24('in', iv); want.in = iv; }
+    var ip = curParts('in');
+    if (!sameAs('in', shiftTarget.origIn, ip.h, ip.m, shiftTarget.inP)){
+      body['in'] = to24(ip.h + ':' + pad2(ip.m), shiftTarget.inP);
+      body.inP = shiftTarget.inP;
+      want.in = curText('in');
+    }
   }
   if (shiftTarget.outOn){
-    var ov = wheelTime($('wOutH'), $('wOutM'));
-    if (ov !== t12(shiftTarget.origOut)) { body.out = to24('out', ov); want.out = ov; }
+    var op = curParts('out');
+    if (!sameAs('out', shiftTarget.origOut, op.h, op.m, shiftTarget.outP)){
+      body.out = to24(op.h + ':' + pad2(op.m), shiftTarget.outP);
+      body.outP = shiftTarget.outP;
+      want.out = curText('out');
+    }
   }
 
   if (!want.in && !want.out){
@@ -1097,8 +1177,8 @@ function saveShift(){
       tries++;
       boot(false);
       setTimeout(function(){
-        var okIn = !want.in || t12(shiftCurrent('in')) === want.in;
-        var okOut = !want.out || t12(shiftCurrent('out')) === want.out;
+        var okIn = !want.in || sameText('in', shiftCurrent('in'), want.in);
+        var okOut = !want.out || sameText('out', shiftCurrent('out'), want.out);
         if (okIn && okOut){
           if (btn) btn.textContent = 'تسجيل الحضور والانصراف';
           haptic(12);
@@ -1193,15 +1273,16 @@ function renderDays(p){
 /* ================= إعدادات سريعة للشيفت ================= */
 function presetShift(kind){
   if (kind === 'double'){
-    setShiftField('in', '10:00', true);
-    setShiftField('out', '1:00', true);
+    setShiftField('in', '10:00ص', true);
+    setShiftField('out', '1:00ص', true);
     var n = $('doubleNote');
     if (n){
       n.style.display = 'block';
-      n.textContent = 'ملاحظة: معادلة الشيت بتحسب الحضور مسائي، فالضبل ١٠ص هيتحسب ٣ ساعات لحد ما نظبط المعادلة.';
+      n.textContent = 'الضبل: ١٠ الصبح لـ ١ الصبح = ١٥ ساعة.';
     }
   } else {
-    var nowT = t12(hhmm(new Date()));
+    var d = new Date();
+    var nowT = t12(hhmm(d)) + (d.getHours() < 12 ? 'ص' : 'م');
     setShiftField('in', nowT, true);
     setShiftField('out', nowT, false);
     var n2 = $('doubleNote');
